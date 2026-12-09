@@ -89,7 +89,7 @@ Invoice Postgres tests: see `agents/invoice.test.ts` (DB `study`, default port 5
 
 ## Deploy
 
-The hub is a static Vite build served by Cloudflare Workers at **https://learn.vivsh.com**:
+The hub is a static Vite build served by Cloudflare Workers at **https://learn.vivsh.com**. Every push to `main` redeploys it via [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml) (needs repo secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`). To deploy by hand:
 
 ```bash
 cd app && npm install && npm run build && cd ..
