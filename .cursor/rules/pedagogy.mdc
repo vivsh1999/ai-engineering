@@ -1,0 +1,17 @@
+---
+description: Pedagogy standards for lessons, guides, and case studies
+alwaysApply: true
+---
+
+# Pedagogy (always)
+
+When editing learning content:
+
+- Every lesson needs **objective, explanation, concrete example, and practice/check**
+- Prerequisites before advanced; concrete before abstract; worked example before exercise
+- No jumps ahead; no empty repetition
+- Guides and case studies must connect to the lessons before them
+- Quiz/inventory parsers must handle multi-line `q:` objects
+- Prefer no-key sims/widgets/code over quiz-only lessons
+
+Full policy: [PEDAGOGY-RULES.md](PEDAGOGY-RULES.md). Do not edit plan files unless the user asks. Report-first before large reordering.

@@ -1,0 +1,18 @@
+---
+description: Mandatory three-gate verification before any change is done
+alwaysApply: true
+---
+
+# Verification (always)
+
+No change is done until **all three real gates** exit 0:
+
+```bash
+node ci/verify-gates.mjs
+```
+
+Equivalent individually: `cd app && npm run build`, `cd app && npm run check`, `node ci/eval-gate.mjs`.
+
+**Never** use `node --experimental-strip-types` import/count scripts as a gate — they fail on extensionless imports even when the hub is healthy.
+
+Full policy: [VERIFICATION-RULES.md](VERIFICATION-RULES.md).

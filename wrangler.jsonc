@@ -1,0 +1,10 @@
+{
+  
+  "name": "learn-vivsh",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./app/dist",
+    "not_found_handling": "single-page-application"
+  },
+  "routes": [{ "pattern": "learn.vivsh.com", "custom_domain": true }]
+}

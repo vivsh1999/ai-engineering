@@ -1,0 +1,26 @@
+{
+  "name": "ai-engineering-hub",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build",
+    "preview": "vite preview",
+    "test": "node --experimental-strip-types --no-warnings --test src/engine/engine.test.ts",
+    "check": "esbuild src/sims/smoke.check.tsx --bundle --platform=node --format=esm --jsx=automatic --outfile=dist-check/smoke.mjs --log-level=warning && node dist-check/smoke.mjs"
+  },
+  "dependencies": {
+    "mermaid": "^12.4.1",
+    "prism-react-renderer": "^2.4.1",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "^18.3.23",
+    "@types/react-dom": "^18.3.7",
+    "@vitejs/plugin-react": "^4.5.2",
+    "typescript": "^5.8.3",
+    "vite": "^6.3.5"
+  }
+}
