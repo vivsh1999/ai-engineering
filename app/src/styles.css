@@ -937,4 +937,31 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--border)
 .sync-local { background: var(--muted); opacity: 0.6; }
 
 /* Short windows: keep the pinned footer compact so the nav still has room. */
-@media (max-height: 760px) { .side-stage-meters { display: none; } }
+
+
+/* Sidebar footer: compact progress bar (details on hover) + one row of actions */
+.sidebar-foot { gap: 10px; }
+.side-progress { position: relative; outline: none; cursor: default; }
+.side-pop {
+  display: none; position: absolute; left: -4px; right: -4px; bottom: 100%; z-index: 30;
+  padding: 10px 12px; margin-bottom: 6px; flex-direction: column; gap: 8px;
+  background: var(--surface); border: 1px solid var(--border); border-radius: 10px; box-shadow: var(--shadow);
+}
+/* invisible bridge so the pointer can travel from the bar into the popover */
+.side-pop::after { content: ""; position: absolute; left: 0; right: 0; top: 100%; height: 10px; }
+.side-progress:hover .side-pop, .side-progress:focus-within .side-pop { display: flex; }
+.side-stage { grid-template-columns: minmax(0, 1fr) auto 52px; }
+.side-stage-frac { font-family: var(--mono); font-size: 10.5px; color: var(--muted); }
+.side-stage-meters { margin-top: 0; }
+.side-actions { display: flex; align-items: center; gap: 6px; }
+.side-actions-spacer { flex: 1; }
+.side-actions .side-resume { width: auto; flex: 1; min-width: 0; margin: 0; padding: 6px 8px; }
+.icon-btn {
+  position: relative; flex: none; width: 32px; height: 32px; display: inline-flex; align-items: center; justify-content: center;
+  border: 1px solid var(--border); background: var(--surface-2); color: var(--muted); border-radius: 8px; padding: 0; cursor: pointer;
+}
+.icon-btn:hover { color: var(--text); border-color: var(--accent); }
+.sync-badge { position: absolute; top: -3px; right: -3px; width: 9px; height: 9px; border: 2px solid var(--surface); box-sizing: content-box; }
+.side-actions { position: relative; }
+.sync { position: static; align-self: auto; }
+.sync-pop { left: 0; right: 0; width: auto; bottom: calc(100% + 10px); }

@@ -181,51 +181,59 @@ export function App() {
           ))}
         </nav>
         <div className="sidebar-foot">
-          <div className="side-progress">
+          <div className="side-progress" tabIndex={0} aria-label="Progress details">
             <div className="side-progress-head">
               <span>Progress</span>
               <span className="side-progress-frac">{stats.lessons.done}/{stats.lessons.total}</span>
             </div>
             <div className="meter meter-lg"><i style={{ width: `${stats.lessons.pct}%` }} /></div>
-            <div className="side-progress-meta">
-              quiz {stats.quiz.done}/{stats.quiz.total}
-              <span aria-hidden>·</span>
-              drill {stats.drill.done}/{stats.drill.total}
-            </div>
-            {leftOff && resumeLabel && leftOff !== route && (
-              <button type="button" className="side-resume" onClick={() => go(leftOff)} title={resumeLabel}>
-                <span className="nav-pin" aria-hidden>▸</span>
-                Resume <span className="side-resume-title">{resumeLabel}</span>
-              </button>
-            )}
-            <div className="side-stage-meters">
-              {stats.byGroup.filter((g) => g.lessons.total > 0).map((g) => (
-                <button
-                  key={g.id}
-                  type="button"
-                  className="side-stage"
-                  style={{ ["--track" as any]: g.color }}
-                  title={`${g.label}: ${g.lessons.done}/${g.lessons.total}`}
-                  onClick={() => go(g.continueTo)}
-                >
-                  <span className="side-stage-label">{g.label}</span>
-                  <span className="meter"><i style={{ width: `${g.lessons.pct}%` }} /></span>
-                </button>
-              ))}
+            <div className="side-pop" role="group" aria-label="Progress breakdown">
+              <div className="side-progress-meta">
+                quiz {stats.quiz.done}/{stats.quiz.total}
+                <span aria-hidden>·</span>
+                drill {stats.drill.done}/{stats.drill.total}
+              </div>
+              <div className="side-stage-meters">
+                {stats.byGroup.filter((g) => g.lessons.total > 0).map((g) => (
+                  <button
+                    key={g.id}
+                    type="button"
+                    className="side-stage"
+                    style={{ ["--track" as any]: g.color }}
+                    title={`${g.label}: ${g.lessons.done}/${g.lessons.total}`}
+                    onClick={() => go(g.continueTo)}
+                  >
+                    <span className="side-stage-label">{g.label}</span>
+                    <small className="side-stage-frac">{g.lessons.done}/{g.lessons.total}</small>
+                    <span className="meter"><i style={{ width: `${g.lessons.pct}%` }} /></span>
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
-          <SyncPanel />
-          <div className="theme-cycle" role="group" aria-label="Theme">
-            {(["light", "system", "dark"] as const).map((opt) => (
-              <button
-                key={opt}
-                type="button"
-                className={`theme-seg ${theme === opt ? "on" : ""}`}
-                onClick={() => setTheme(opt)}
-              >
-                {opt === "system" ? "auto" : opt}
+          <div className="side-actions">
+            {leftOff && resumeLabel && leftOff !== route ? (
+              <button type="button" className="side-resume" onClick={() => go(leftOff)} title={`Resume: ${resumeLabel}`}>
+                <span className="nav-pin" aria-hidden>▸</span>
+                <span className="side-resume-title">{resumeLabel}</span>
               </button>
-            ))}
+            ) : <span className="side-actions-spacer" />}
+            <SyncPanel />
+            <button
+              type="button"
+              className="icon-btn"
+              onClick={() => setTheme(theme === "light" ? "system" : theme === "system" ? "dark" : "light")}
+              title={`Theme: ${theme === "system" ? "auto" : theme} (click to change)`}
+              aria-label={`Theme: ${theme === "system" ? "auto" : theme}. Click to change.`}
+            >
+              {theme === "light" ? (
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" /></svg>
+              ) : theme === "dark" ? (
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" /></svg>
+              ) : (
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="9" /><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor" /></svg>
+              )}
+            </button>
           </div>
         </div>
       </aside>
