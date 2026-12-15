@@ -33,7 +33,7 @@ function load(): Progress {
 /* ---------------- sync bookkeeping (persisted) ---------------- */
 
 interface SyncMeta {
-  auth?: { userId: string; token: string };
+  auth?: { userId: string; username: string; token: string };
   cursor: number;                 // server_ts high-water mark of what we've pulled
   ts: Record<string, number>;     // per-item last-modified (client clock) for LWW
   dirty: string[];                // item keys not yet pushed
@@ -43,7 +43,12 @@ interface SyncMeta {
 function loadMeta(): SyncMeta {
   try {
     const raw = localStorage.getItem(SYNC_KEY);
-    if (raw) return { cursor: 0, ts: {}, dirty: [], ...JSON.parse(raw) };
+    if (raw) {
+      const m: SyncMeta = { cursor: 0, ts: {}, dirty: [], ...JSON.parse(raw) };
+      // Early builds auto-created nameless accounts; drop them so the learner picks a username (local data is kept).
+      if (m.auth && !m.auth.username) { m.auth = undefined; m.cursor = 0; }
+      return m;
+    }
   } catch { /* ignore */ }
   return { cursor: 0, ts: {}, dirty: [] };
 }
@@ -101,13 +106,13 @@ function save(next: Progress) {
   state = next;
   persist();
   notify();
-  scheduleSync(1500);
+  if (meta.auth) scheduleSync(1500);
 }
 
 /* ---------------- sync engine ---------------- */
 
 export type SyncState = "idle" | "syncing" | "synced" | "offline" | "error";
-let syncState: SyncState = navigator.onLine ? "idle" : "offline";
+let syncState: SyncState = meta.auth && !navigator.onLine ? "offline" : "idle";
 let syncError = "";
 const SYNC_BATCH = 150;
 
@@ -119,7 +124,7 @@ let again = false;
 
 function scheduleSync(delay = 0) {
   clearTimeout(timer);
-  timer = setTimeout(() => { void syncNow(); }, delay);
+  timer = setTimeout(() => { void syncNow({ silent: true }); }, delay);
 }
 
 async function api(path: string, init: RequestInit = {}): Promise<Response> {
@@ -136,17 +141,6 @@ function markAllDirty() {
   meta.dirty = [...dirty];
 }
 
-async function ensureAuth(): Promise<boolean> {
-  if (meta.auth) return true;
-  const r = await api("/api/auth/anonymous", { method: "POST" });
-  if (!r.ok) throw new Error(`sign-in failed (${r.status})`);
-  meta.auth = await r.json();
-  meta.cursor = 0;
-  markAllDirty(); // first sign-in: upload everything learned so far
-  persist();
-  return true;
-}
-
 function mergeRemote(items: { key: string; value: unknown; updatedAt: number }[]) {
   let next = state;
   for (const it of items) {
@@ -158,22 +152,28 @@ function mergeRemote(items: { key: string; value: unknown; updatedAt: number }[]
   state = next;
 }
 
-export async function syncNow(): Promise<void> {
+let lastAttempt = 0;
+
+/** Push pending edits and pull remote changes. No-op when signed out. `silent` = background check (no spinner if idle). */
+export async function syncNow(opts?: { silent?: boolean }): Promise<void> {
+  if (!meta.auth) return;
   if (running) { again = true; return; }
   if (!navigator.onLine) { setSync("offline"); return; }
+  const quiet = Boolean(opts?.silent) && meta.dirty.length === 0;
+  if (quiet && Date.now() - lastAttempt < 20_000) return; // throttle focus/online bursts
+  lastAttempt = Date.now();
   running = true;
-  setSync("syncing");
+  if (!quiet) setSync("syncing");
   try {
-    await ensureAuth();
     for (let guard = 0; guard < 50; guard++) {
       const cur = flatten(state);
       const batch = meta.dirty.slice(0, SYNC_BATCH).map((key) => ({
         key, value: cur.has(key) ? cur.get(key) : null, updatedAt: meta.ts[key] ?? Date.now(),
       }));
       const r = await api("/api/sync", { method: "POST", body: JSON.stringify({ since: meta.cursor, items: batch }) });
-      if (r.status === 401) { // identity no longer known to the server: start over, keep local data
+      if (r.status === 401) { // token revoked/unknown: sign out locally, keep progress
         meta.auth = undefined; meta.cursor = 0; persist();
-        throw new Error("session expired — will re-register");
+        throw new Error("Signed out — please sign in again.");
       }
       if (!r.ok) throw new Error(`sync failed (${r.status})`);
       const res: { items: { key: string; value: unknown; updatedAt: number }[]; cursor: number; more: boolean } = await r.json();
@@ -183,7 +183,7 @@ export async function syncNow(): Promise<void> {
       meta.cursor = res.cursor;
       meta.lastSynced = Date.now();
       persist();
-      notify();
+      if (res.items.length) notify();
       if (!res.more && meta.dirty.length === 0) break;
     }
     setSync("synced");
@@ -195,29 +195,48 @@ export async function syncNow(): Promise<void> {
   }
 }
 
-/** Use a sync code from another device: adopt that identity and merge both histories. */
-export async function linkWithCode(code: string): Promise<void> {
-  const token = code.trim();
-  const r = await fetch("/api/auth/me", { headers: { authorization: `Bearer ${token}` } });
-  if (!r.ok) throw new Error(r.status === 401 ? "That sync code isn't valid." : "Couldn't reach the server.");
-  const { userId } = await r.json();
-  meta.auth = { userId, token };
+const AUTH_ERRORS: Record<string, string> = {
+  invalid_username: "Use 3–24 characters: letters, numbers, - or _.",
+  username_taken: "That username is taken. Pick another, or sign in if it's yours.",
+  unknown_username: "No account with that username. Check the spelling, or create it.",
+  rate_limited: "Too many attempts. Try again in a few minutes.",
+};
+
+async function authenticate(kind: "register" | "login", username: string): Promise<void> {
+  if (!navigator.onLine) throw new Error("You're offline — connect to sign in.");
+  let r: Response;
+  try {
+    r = await fetch(`/api/auth/${kind}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ username }) });
+  } catch { throw new Error("Couldn't reach the server."); }
+  const body = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(AUTH_ERRORS[body.error] ?? `Sign-in failed (${r.status}).`);
+  meta.auth = { userId: body.userId, username: body.username, token: body.token };
   meta.cursor = 0;
-  markAllDirty();
+  markAllDirty(); // upload what's on this device; remote items merge by last-write-wins
   persist();
-  notify();
+  setSync("idle");
   await syncNow();
 }
 
-/** Delete this learner's cloud data and forget the identity. Local progress is kept. */
+/** Create a new username and start syncing this device's progress to it. */
+export const createAccount = (username: string) => authenticate("register", username);
+/** Continue on this device with an existing username (merges with local progress). */
+export const signIn = (username: string) => authenticate("login", username);
+
+/** Stop syncing on this device. Progress stays on the device and in the cloud. */
+export function signOut() {
+  meta = { cursor: 0, ts: meta.ts, dirty: [] };
+  persist();
+  setSync("idle");
+}
+
+/** Delete this learner's cloud data and username. Local progress is kept. */
 export async function deleteCloudData(): Promise<void> {
   if (meta.auth) {
     const r = await api("/api/account", { method: "DELETE" });
     if (!r.ok && r.status !== 401) throw new Error("Couldn't delete cloud data. Try again when online.");
   }
-  meta = { cursor: 0, ts: meta.ts, dirty: [] };
-  persist();
-  setSync("idle");
+  signOut();
 }
 
 export function useSyncStatus() {
@@ -230,17 +249,17 @@ export function useSyncStatus() {
   return {
     state: syncState, error: syncError,
     pending: meta.dirty.length, lastSynced: meta.lastSynced,
-    userId: meta.auth?.userId, code: meta.auth?.token,
+    username: meta.auth?.username,
     syncNow,
   };
 }
 
 if (typeof window !== "undefined") {
-  addEventListener("online", () => scheduleSync(0));
-  addEventListener("offline", () => setSync("offline"));
-  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") scheduleSync(0); });
-  setInterval(() => { if (document.visibilityState === "visible") void syncNow(); }, 60_000);
-  scheduleSync(300);
+  // Nothing runs unless the learner is signed in; background checks are quiet when there's nothing pending.
+  addEventListener("online", () => { if (meta.auth) void syncNow({ silent: true }); });
+  addEventListener("offline", () => { if (meta.auth) setSync("offline"); });
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && meta.auth) void syncNow({ silent: true }); });
+  if (meta.auth) scheduleSync(300);
 }
 
 export function useProgress() {

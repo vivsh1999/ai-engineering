@@ -932,3 +932,4 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--border)
 .sync-pop p { margin: 0; }
 .sync-pop input { flex: 1; min-width: 0; padding: 6px 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface-2); color: var(--text); }
 .sync-err { color: #dc2626; }
+.sync-local { background: var(--muted); opacity: 0.6; }

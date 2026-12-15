@@ -1,7 +1,12 @@
 import { useState } from "react";
-import { deleteCloudData, linkWithCode, useSyncStatus } from "../store";
+import { createAccount, deleteCloudData, signIn, signOut, useSyncStatus } from "../store";
 
-const LABEL = { idle: "Not synced yet", syncing: "Syncing…", synced: "Synced", offline: "Offline", error: "Sync error" } as const;
+const ADJ = ["brave","calm","clever","eager","gentle","happy","keen","lucky","merry","noble","proud","quick","quiet","swift","witty","bold","bright","cosmic","crisp","daring","fuzzy","golden","jolly","lively","mellow","nimble","plucky","rapid","sunny","tidy","vivid","zesty"];
+const NOUN = ["otter","falcon","maple","comet","harbor","lynx","meadow","orbit","panda","quartz","raven","spruce","tiger","willow","zebra","badger","cedar","dolphin","ember","fjord","gecko","heron","iris","juniper","koala","lagoon","marmot","nebula","osprey","pebble","robin","sparrow"];
+const pick = (n: number) => crypto.getRandomValues(new Uint32Array(1))[0] % n;
+const suggest = () => `${ADJ[pick(ADJ.length)]}-${NOUN[pick(NOUN.length)]}-${1000 + pick(9000)}`;
+
+const LABEL = { idle: "Synced", syncing: "Syncing…", synced: "Synced", offline: "Offline", error: "Sync error" } as const;
 
 function ago(t?: number) {
   if (!t) return "never";
@@ -14,52 +19,62 @@ function ago(t?: number) {
 export function SyncPanel() {
   const s = useSyncStatus();
   const [open, setOpen] = useState(false);
-  const [code, setCode] = useState("");
+  const [name, setName] = useState("");
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
+  const signedIn = Boolean(s.username);
 
-  const run = async (fn: () => Promise<void>, ok: string) => {
+  const run = async (fn: () => Promise<void>, ok = "") => {
     setBusy(true); setMsg("");
     try { await fn(); setMsg(ok); } catch (e) { setMsg(e instanceof Error ? e.message : "Something went wrong."); }
     setBusy(false);
   };
 
+  const chip = !signedIn ? "Save progress online" : LABEL[s.state];
   return (
     <div className="sync">
-      <button type="button" className="sync-chip" onClick={() => setOpen((o) => !o)} aria-expanded={open}>
-        <span className={`sync-dot sync-${s.state}`} aria-hidden />
-        {LABEL[s.state]}
-        {s.pending > 0 && <small> · {s.pending} pending</small>}
+      <button type="button" className="sync-chip" onClick={() => { setOpen((o) => !o); if (!name && !signedIn) setName(suggest()); }} aria-expanded={open}>
+        <span className={`sync-dot ${signedIn ? `sync-${s.state}` : "sync-local"}`} aria-hidden />
+        {chip}
+        {signedIn && s.pending > 0 && <small> · {s.pending} pending</small>}
       </button>
       {open && (
         <div className="sync-pop">
-          <p className="muted small">
-            Progress is saved on this device and works offline. It syncs to your anonymous account whenever you're online.
-            Last sync: {ago(s.lastSynced)}.
-          </p>
-          {s.error && <p className="small sync-err">{s.error}</p>}
-          <button className="btn small" disabled={busy || s.state === "syncing"} onClick={() => s.syncNow()}>Sync now</button>
-          {s.code && (
+          {signedIn ? (
             <>
-              <p className="muted small">Sync code — paste it on another device to share this progress. Keep it private.</p>
+              <p className="small">Signed in as <b>{s.username}</b></p>
+              <p className="muted small">
+                Enter this username on another device to continue where you left off. Anyone who knows it can open your progress, so don't share it.
+                Changes save here first and sync when you're online. Last sync: {ago(s.lastSynced)}.
+              </p>
+              {s.error && <p className="small sync-err">{s.error}</p>}
               <div className="row-gap">
-                <input className="mono small" readOnly value={s.code} onFocus={(e) => e.currentTarget.select()} aria-label="Sync code" />
-                <button className="btn small" onClick={() => { navigator.clipboard?.writeText(s.code!); setMsg("Copied."); }}>Copy</button>
+                <button className="btn small" disabled={busy || s.state === "syncing"} onClick={() => s.syncNow()}>Sync now</button>
+                <button className="btn btn-ghost small" disabled={busy} onClick={() => { signOut(); setOpen(false); }}>Sign out</button>
               </div>
+              <button className="btn btn-ghost small" disabled={busy}
+                onClick={() => { if (confirm("Delete your username and cloud copy? Progress on this device is kept.")) run(deleteCloudData); }}>
+                Delete cloud data
+              </button>
+            </>
+          ) : (
+            <>
+              <p className="muted small">
+                Progress is saved on this device and works offline. Pick a username to also back it up online and continue on other devices.
+              </p>
+              <div className="row-gap">
+                <input className="mono small" value={name} onChange={(e) => setName(e.target.value.toLowerCase())} placeholder="username" aria-label="Username"
+                  autoCapitalize="none" autoCorrect="off" spellCheck={false} maxLength={24} />
+                <button className="btn btn-ghost small" title="Suggest a username" aria-label="Suggest a username" onClick={() => setName(suggest())}>↻</button>
+              </div>
+              <div className="row-gap">
+                <button className="btn btn-primary small" disabled={busy || !name.trim()} onClick={() => run(() => createAccount(name))}>Create &amp; sync</button>
+                <button className="btn small" disabled={busy || !name.trim()} onClick={() => run(() => signIn(name))}>I have one</button>
+              </div>
+              <p className="muted small">Nothing is sent to the server until you do this.</p>
             </>
           )}
-          <p className="muted small">Have a code from another device?</p>
-          <div className="row-gap">
-            <input className="mono small" value={code} onChange={(e) => setCode(e.target.value)} placeholder="Paste sync code" aria-label="Paste sync code" />
-            <button className="btn small" disabled={busy || !code.trim()} onClick={() => run(async () => { await linkWithCode(code); setCode(""); }, "Linked and merged.")}>Link</button>
-          </div>
-          {s.userId && (
-            <button className="btn btn-ghost small" disabled={busy}
-              onClick={() => { if (confirm("Delete your cloud copy? Progress on this device is kept.")) run(deleteCloudData, "Cloud data deleted."); }}>
-              Delete cloud data
-            </button>
-          )}
-          {msg && <p className="small">{msg}</p>}
+          {msg && <p className="small sync-err">{msg}</p>}
         </div>
       )}
     </div>

@@ -1,5 +1,5 @@
 /// <reference types="@cloudflare/workers-types" />
-// Anonymous-auth + progress-sync API. Static assets are served by the assets binding;
+// Username sign-in + progress-sync API. Static assets are served by the assets binding;
 // only /api/* reaches this Worker (see run_worker_first in wrangler.jsonc).
 
 interface Env { DB: D1Database; ASSETS: Fetcher }
@@ -25,8 +25,25 @@ async function sha256(s: string) {
 async function authUser(req: Request, env: Env): Promise<string | null> {
   const m = /^Bearer ([\w-]{20,128})$/.exec(req.headers.get("authorization") ?? "");
   if (!m) return null;
-  const row = await env.DB.prepare("SELECT id FROM users WHERE token_hash = ?").bind(await sha256(m[1])).first<{ id: string }>();
-  return row?.id ?? null;
+  const row = await env.DB.prepare("SELECT user_id FROM tokens WHERE token_hash = ?").bind(await sha256(m[1])).first<{ user_id: string }>();
+  return row?.user_id ?? null;
+}
+
+const normalizeUsername = (u: unknown): string | null => {
+  if (typeof u !== "string") return null;
+  const n = u.trim().toLowerCase();
+  return /^[a-z0-9][a-z0-9_-]{2,23}$/.test(n) ? n : null;
+};
+
+/** Fixed-window limiter in D1: true while under `limit` hits per `windowMs` for this key. */
+async function allow(env: Env, key: string, limit: number, windowMs: number): Promise<boolean> {
+  const now = Date.now();
+  const win = Math.floor(now / windowMs) * windowMs; // window start (ms), comparable across limiters
+  const row = await env.DB.prepare(
+    "INSERT INTO rate_limits (key, window, n) VALUES (?, ?, 1) ON CONFLICT(key, window) DO UPDATE SET n = n + 1 RETURNING n",
+  ).bind(key, win).first<{ n: number }>();
+  if (Math.random() < 0.02) await env.DB.prepare("DELETE FROM rate_limits WHERE window < ?").bind(now - 86_400_000).run();
+  return (row?.n ?? 1) <= limit;
 }
 
 async function readJson(req: Request): Promise<any | null> {
@@ -41,16 +58,40 @@ export default {
     if (!url.pathname.startsWith("/api/")) return env.ASSETS.fetch(req);
 
     try {
-      // POST /api/auth/anonymous -> { userId, token }   (create a fresh anonymous identity)
-      if (url.pathname === "/api/auth/anonymous" && req.method === "POST") {
-        const id = crypto.randomUUID();
+      // POST /api/auth/register { username } -> { userId, username, token }
+      // POST /api/auth/login    { username } -> { userId, username, token }  (new token for this device)
+      if ((url.pathname === "/api/auth/register" || url.pathname === "/api/auth/login") && req.method === "POST") {
+        const register = url.pathname.endsWith("register");
+        const ip = req.headers.get("cf-connecting-ip") ?? "unknown";
+        if (!(await allow(env, `${register ? "reg" : "login"}:${ip}`, register ? 5 : 15, register ? 3600_000 : 600_000)))
+          return json({ error: "rate_limited" }, 429);
+        const body = await readJson(req);
+        const username = normalizeUsername(body?.username);
+        if (!username) return json({ error: "invalid_username" }, 400);
         const token = b64url(crypto.getRandomValues(new Uint8Array(32)));
-        await env.DB.prepare("INSERT INTO users (id, token_hash, created_at) VALUES (?, ?, ?)")
-          .bind(id, await sha256(token), Date.now()).run();
-        return json({ userId: id, token });
+        const now = Date.now();
+        let id: string;
+        if (register) {
+          id = crypto.randomUUID();
+          try {
+            await env.DB.batch([
+              env.DB.prepare("INSERT INTO users (id, token_hash, created_at, username) VALUES (?, ?, ?, ?)").bind(id, await sha256(token), now, username),
+              env.DB.prepare("INSERT INTO tokens (token_hash, user_id, created_at) VALUES (?, ?, ?)").bind(await sha256(token), id, now),
+            ]);
+          } catch (e) {
+            if (String(e).includes("UNIQUE")) return json({ error: "username_taken" }, 409);
+            throw e;
+          }
+        } else {
+          const u = await env.DB.prepare("SELECT id FROM users WHERE username = ? COLLATE NOCASE").bind(username).first<{ id: string }>();
+          if (!u) return json({ error: "unknown_username" }, 404);
+          id = u.id;
+          await env.DB.prepare("INSERT INTO tokens (token_hash, user_id, created_at) VALUES (?, ?, ?)").bind(await sha256(token), id, now).run();
+        }
+        return json({ userId: id, username, token });
       }
 
-      // GET /api/auth/me -> validates a token (used when linking another device)
+      // GET /api/auth/me -> validates the device token
       if (url.pathname === "/api/auth/me" && req.method === "GET") {
         const uid = await authUser(req, env);
         return uid ? json({ userId: uid }) : json({ error: "invalid_token" }, 401);
@@ -106,6 +147,7 @@ export default {
         if (!uid) return json({ error: "unauthorized" }, 401);
         await env.DB.batch([
           env.DB.prepare("DELETE FROM items WHERE user_id = ?").bind(uid),
+          env.DB.prepare("DELETE FROM tokens WHERE user_id = ?").bind(uid),
           env.DB.prepare("DELETE FROM users WHERE id = ?").bind(uid),
         ]);
         return json({ ok: true });
