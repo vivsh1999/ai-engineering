@@ -156,7 +156,7 @@ h3 { font-size: 15px; margin-top: 14px; font-family: var(--sans); font-weight: 6
 /* ── layout ── */
 .app { display: grid; grid-template-columns: 288px 1fr; min-height: 100vh; }
 .sidebar {
-  position: sticky; top: 0; height: 100vh; overflow-y: auto;
+  position: sticky; top: 0; height: 100vh; height: 100dvh; overflow: hidden;
   background: color-mix(in srgb, var(--surface) 92%, transparent);
   backdrop-filter: blur(8px);
   border-right: 1px solid var(--border);
@@ -254,8 +254,10 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--border)
   font-family: var(--mono);
 }
 .nav-item.done .nav-day { background: var(--good-soft); color: var(--good); }
+.sidebar > nav { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; margin: 0 -4px; padding: 0 4px; }
+/* Progress + sync stay pinned at the bottom; only the lesson list scrolls. */
 .sidebar-foot {
-  margin-top: auto; padding-top: 12px; border-top: 1px solid var(--border);
+  flex: none; margin-top: 0; padding-top: 12px; border-top: 1px solid var(--border);
   display: flex; flex-direction: column; gap: 12px;
 }
 .side-progress { display: flex; flex-direction: column; gap: 6px; }
@@ -933,3 +935,6 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--border)
 .sync-pop input { flex: 1; min-width: 0; padding: 6px 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface-2); color: var(--text); }
 .sync-err { color: #dc2626; }
 .sync-local { background: var(--muted); opacity: 0.6; }
+
+/* Short windows: keep the pinned footer compact so the nav still has room. */
+@media (max-height: 760px) { .side-stage-meters { display: none; } }
