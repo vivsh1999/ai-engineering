@@ -2,7 +2,7 @@
 
 **Live:** https://learn.vivsh.com
 
-All-in-one hub to learn **production** AI engineering: pick a subject (agents, RAG, evals, security, Postgres, MCP, voice, deploy, TypeScript) or follow an optional 21-day guided path.
+All-in-one hub to learn **production** AI engineering: pick a subject (agents, RAG, evals, security, Backend from MERN, MCP, voice, deploy, TypeScript) or follow an optional 16-day guided path.
 
 Built from the must-check library (Anthropic workflows/context, Hamel/Shreya error analysis, LangChain Academy ADLC, OWASP Agentic Top 10) and turned into deliberate-practice gyms — always runnable with **no API key**.
 
@@ -13,7 +13,7 @@ cd app && npm install
 npm run dev          # http://localhost:5178
 ```
 
-Home is a **subject catalog**. Each subject has an **in-app guide** plus lessons and gyms you can finish without leaving the hub. The 21-day schedule lives under **Guided path** (`#/path`) if you want a sequence. Electives (MCP, voice, deploy, TypeScript AI) are opt-in.
+Home is a **subject catalog**. Each subject has an **in-app guide** plus lessons and gyms you can finish without leaving the hub. The 16-day schedule lives under **Guided path** (`#/path`) if you want a sequence. Electives (Backend from MERN, MCP, voice, deploy, TypeScript AI) are opt-in.
 
 Outside links and the resource library ([`RESOURCES.md`](RESOURCES.md)) — including tagged developer blogs — are optional further reading, not required to learn.
 
@@ -28,15 +28,17 @@ Outside links and the resource library ([`RESOURCES.md`](RESOURCES.md)) — incl
 | Evals & CI | Error analysis → taxonomy → trajectory gates |
 | Agentic security | Stop OWASP-style injection and memory poison |
 | Context engineering | Compaction, stores, context rot, token budgets |
-| PostgreSQL | Read `EXPLAIN`, index, keyset, locks, partitions |
+| FastAPI *(elective)* | Express → FastAPI, Pydantic, Depends, JWT, OpenAPI |
+| GraphQL *(elective)* | REST → GraphQL, resolvers, DataLoader, Strawberry/Apollo |
+| Postgres from Mongo *(elective)* | Documents→SQL, EXPLAIN, indexes, pgvector |
 | MCP *(elective)* | Host/client/server mental model + tool allowlists |
 | Voice agents *(elective)* | Choose realtime vs chained STT→LLM→TTS |
 | Deploy *(elective)* | ADLC-style runtime checklist |
 | TypeScript AI *(elective)* | Orient AI SDK / Agents JS / LangGraph.js |
 
-## Optional 21-day guided path
+## Optional 16-day guided path
 
-Same sequence as before (foundations → Postgres → interview drill). Open it from Home or `#/path`. Electives stay off this path on purpose.
+Foundations → Build → RAG/evals/security → interview drill. Open it from Home or `#/path`. Backend (FastAPI, GraphQL, Postgres) and other electives stay off this path on purpose.
 
 ## How to learn
 

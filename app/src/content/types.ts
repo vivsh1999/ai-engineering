@@ -11,6 +11,8 @@ export type Track =
   | "security"
   | "context"
   | "postgres"
+  | "fastapi"
+  | "graphql"
   | "mcp"
   | "voice"
   | "deploy"
@@ -58,11 +60,12 @@ export interface Lesson {
 
 /**
  * Catalog groups follow industry ADLC / roadmap conventions:
- * Foundations → Build → Knowledge & memory → Test & secure → Ship & operate → Interfaces → Assessment
+ * Foundations → Build → Backend → Knowledge & memory → Test & secure → Ship & operate → Interfaces → Assessment
  */
 export type CatalogGroupId =
   | "foundations"
   | "build"
+  | "backend"
   | "knowledge"
   | "quality"
   | "ship"
@@ -78,7 +81,7 @@ export interface SubjectMeta {
   pathHint?: string;
   /** Keywords to pull related resources from the library. */
   resourceHints: string[];
-  /** Opt-in subject not on the default 21-day guided path. */
+  /** Opt-in subject not on the default 16-day guided path. */
   elective?: boolean;
   /** Top-level catalog group (industry ADLC / roadmap aligned). */
   group: CatalogGroupId;

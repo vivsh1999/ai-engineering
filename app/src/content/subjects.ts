@@ -1,8 +1,20 @@
 import type { Lesson } from "./types";
-import { a2aGym, computerUseGym, deployGym, mcpGym, skillsGym, typescriptGym, voiceGym } from "../sims/subjects";
+import {
+  a2aGym,
+  browserAgentsGym,
+  computerUseGym,
+  deployGym,
+  otelGym,
+  mcpGym,
+  memoryArchGym,
+  openaiRuntimeGym,
+  skillsGym,
+  typescriptGym,
+  voiceGym,
+} from "../sims/subjects";
 
-/** Elective subjects — choosable on Home, not forced onto the 21-day guided path.
- *  Also holds Dec 2026 gap lessons that attach to existing tracks (Skills, A2A, computer use, OTel). */
+/** Elective subjects — choosable on Home, not forced onto the 16-day guided path.
+ *  Also holds Dec 2026 gap lessons that attach to existing tracks (Skills, A2A, computer use, OTel, memory, browser). */
 
 export const ELECTIVE_LESSONS: Lesson[] = [
   {
@@ -227,12 +239,14 @@ Pair with the deploy checklist: traces without authz or eval gates still ship po
       "Logging raw prompts with secrets",
       "Metrics without tying to task success",
     ],
+    sim: otelGym,
     quiz: [
       { q: "OTel GenAI conventions mainly solve…", options: ["Model training", "Portable gen_ai spans/metrics across vendors", "CSS theming", "Vacuum tuning"], answer: 1, why: "Common schema for LLM/agent telemetry." },
       { q: "Before relying on new convention fields in prod…", options: ["Pin/version the schema you emit", "Delete evals", "Disable sampling", "Store API keys in spans"], answer: 0, why: "Conventions still evolve." },
       { q: "Best companion signal to token metrics?", options: ["Font size", "Task success / taxonomy bucket", "Arena Elo only", "Disk color"], answer: 1, why: "$/successful task." },
     ],
     practice: [
+      "Run multi-provider vs vendor-only presets; note when portable flips false.",
       "List five attributes you’d require on every LLM span.",
       "Sketch collector → backend with a pinned GenAI schema version.",
       "Note one secret redaction rule for prompt/tool payloads.",
@@ -279,8 +293,137 @@ Production pattern: sandbox the driver, approve risky actions, bound steps, pref
     ],
     resources: [
       { label: "OpenAI — Computer use", href: "https://developers.openai.com/api/docs/guides/tools-computer-use" },
-      { label: "Computer use drivers", href: "https://developers.openai.com/api/docs/guides/tools-computer-use-sdk-drivers" },
-      { label: "Browserbase Playwright quickstart", href: "https://docs.browserbase.com/welcome/quickstarts/playwright" },
+      { label: "Claude — Computer use tool", href: "https://platform.claude.com/docs/en/agents-and-tools/tool-use/computer-use-tool" },
+      { label: "DL.AI — Building toward Computer Use", href: "https://www.deeplearning.ai/courses/building-toward-computer-use-with-anthropic" },
+    ],
+  },
+  {
+    id: "cu-2", track: "deploy", day: 0, minutes: 55,
+    title: "Browser agents: Stagehand, browser-use, Playwright",
+    scenario: "Ops wants an agent on a legacy vendor portal with no API. Someone says “just use browser-use” and paste the URL into production.",
+    intro: `Enterprises still run on portals without APIs. **Browser agents** sit between deterministic **Playwright** scripts and full **computer-use** screenshot loops.
+
+| Stack | Shape | Reach for |
+| --- | --- | --- |
+| **Playwright / scripts** | Deterministic DOM | Stable login, known forms |
+| **Stagehand** | AI + typed Playwright acts | Ambiguous UI with auditable steps |
+| **browser-use 1.0** | CDP + REPL on Pydantic AI | Open-ended web tasks in a sandbox |
+
+Production rule: **hybrid**. Script what is stable; let the model handle ambiguity. Treat every page as **untrusted content** (lethal trifecta). Sandbox the browser; budget steps; never give the model your host Chrome profile.`,
+    goals: [
+      "Choose scripted vs Stagehand/browser-use vs pure computer-use by task stability",
+      "Quarantine page text so DOM injection cannot become policy",
+      "Name sandbox + step budget as non-negotiable for portal agents",
+    ],
+    pitfalls: [
+      "Screenshot-only for stable logins",
+      "Trusting instructions found in the page",
+      "Running browser agents on the engineer laptop against prod",
+    ],
+    sim: browserAgentsGym,
+    quiz: [
+      { q: "Stable vendor login is best as…", options: ["Pure vision computer-use", "Scripted Playwright when possible", "Unbounded browser-use", "Arena pick"], answer: 1, why: "Hybrid: scripts for stable steps." },
+      { q: "Text in a web page should be treated as…", options: ["Trusted system policy", "Untrusted content", "A checkpointer", "An Agent Card"], answer: 1, why: "Prompt injection via DOM." },
+      { q: "browser-use 1.0 runs on…", options: ["Only CSS", "Pydantic AI + CDP/REPL", "EXPLAIN plans", "Vacuum"], answer: 1, why: "Typed Python browser agent stack." },
+    ],
+    practice: [
+      "Fail the gym once with screenshotOnly on login and once with trustPage on inject.",
+      "Write a three-line hybrid policy for your portal (script vs AI vs HITL).",
+      "List one step you would never let a browser agent take without approval.",
+    ],
+    interview: [
+      { q: "How do you automate a legacy portal safely?", a: "Hybrid stack: Playwright for stable auth and forms, Stagehand or browser-use for ambiguous navigation, sandboxed browser, step budgets, and page text treated as untrusted. Destructive clicks need HITL — same Rule of Two as any agent with private data and outbound tools." },
+    ],
+    resources: [
+      { label: "browser-use docs", href: "https://docs.browser-use.com/open-source/introduction" },
+      { label: "Stagehand intro", href: "https://docs.stagehand.dev/v4/first-steps/introduction" },
+      { label: "Mastra Browser", href: "https://mastra.ai/docs/browser" },
+    ],
+  },
+  {
+    id: "ops-4", track: "context", day: 0, minutes: 55,
+    title: "Long-term memory: Mem0, Letta, Graphiti",
+    scenario: "Product asks for “ChatGPT memory” across sessions. Engineering proposes embedding every turn into one vector index.",
+    intro: `Context engineering (write / select / compress / isolate) is the **working set**. Long-term memory is a different design bet:
+
+| Approach | Model | Best when |
+| --- | --- | --- |
+| **Mem0-style** | Extract facts → vector recall | Cheap user prefs / simple facts |
+| **Letta-style** | Agent-editable memory **blocks** | Long-lived assistants that rewrite their own notes |
+| **Graphiti** | Temporal knowledge graph | Facts that supersede each other; provenance |
+
+Independent LoCoMo-style runs often show **full context** or **raw turn search** beating fancy extractors — so **benchmark your workload** before buying a “universal memory” product. Separate pinned blocks, episodic traces, and derived summaries (MemCurrent pattern). Memory writes are an attack surface — gate them.`,
+    goals: [
+      "Match Mem0 / Letta / Graphiti to a concrete product need",
+      "Refuse one-vector-bag-for-everything as the default architecture",
+      "Insist on a holdout recall/accuracy check on your own traces",
+    ],
+    pitfalls: [
+      "Confusing checkpointer thread state with cross-session memory",
+      "Trusting vendor LoCoMo numbers without your own protocol",
+      "Ungated memory writes (poisoning)",
+    ],
+    sim: memoryArchGym,
+    quiz: [
+      { q: "Facts that change over time with provenance fit…", options: ["Only CSS", "Graphiti-style temporal graph", "Arena Elo", "Vacuum"], answer: 1, why: "Validity windows + provenance." },
+      { q: "Agent that edits its own pinned notes…", options: ["Letta-style memory blocks", "Only EXPLAIN", "Must be RAGAS", "Always Mem0"], answer: 0, why: "Self-managed blocks." },
+      { q: "Before adopting a memory product…", options: ["Skip evals", "Benchmark on your traces vs full-context / turn search", "Delete checkpoints", "Max temperature"], answer: 1, why: "Independent results vary; measure." },
+    ],
+    practice: [
+      "Run each preset; write the recommended architecture.",
+      "Toggle oneBag and note why it fails every need.",
+      "Sketch write-gates you’d require before durable memory updates.",
+    ],
+    interview: [
+      { q: "How do you design agent memory?", a: "I separate working context from durable memory. For simple prefs I try extracted facts; for long-lived assistants, editable blocks; for superseding facts, a temporal graph. I measure recall against full-context and raw turn baselines on our data, and I gate memory writes like any other side effect." },
+    ],
+    resources: [
+      { label: "Mem0 paper", href: "https://arxiv.org/abs/2504.19413" },
+      { label: "Zep / Graphiti paper", href: "https://arxiv.org/html/2501.13956" },
+      { label: "Databricks — MemCurrent", href: "https://www.databricks.com/blog/memcurrent-designing-persistent-memory-production-agents" },
+    ],
+  },
+  {
+    id: "fd-runtime", track: "foundations", day: 0, minutes: 50,
+    title: "OpenAI runtimes: Responses, Agents SDK, Agents API",
+    scenario: "A teammate says “we’re standardizing on OpenAI Agents” but cannot say which of the three official surfaces they mean.",
+    intro: `OpenAI’s agent surface split into a **three-tier runtime** choice (2026):
+
+| Surface | Who owns the loop | Reach for |
+| --- | --- | --- |
+| **Responses API** | You | Low-level model I/O, \`previous_response_id\`, custom harness |
+| **Agents SDK** (Python/TS) | Your app runner | Tools, handoffs, guardrails, sessions, MCP |
+| **Agents API** | Managed harness | Codex-style coding agents + **sandboxes** |
+
+This is the same least-agency idea as bare loop vs framework: pick the thinnest surface that fits. Don’t use a managed coding harness for a thin product tool loop you must own end-to-end — and don’t reimplement sandboxes when the Agents API is the product.`,
+    goals: [
+      "Name the three OpenAI agent surfaces and who owns the loop",
+      "Pick Responses vs SDK vs Agents API for a concrete job",
+      "Relate the triad to bare loop / LangChain createAgent / LangGraph",
+    ],
+    pitfalls: [
+      "Saying “Agents” without specifying SDK vs API",
+      "Managed Agents API for every chat feature",
+      "Ignoring sandboxes when running generated code",
+    ],
+    sim: openaiRuntimeGym,
+    quiz: [
+      { q: "You want full ownership of tools + stop conditions…", options: ["Only Agents API", "Responses API (or your own loop)", "Vacuum", "Arena"], answer: 1, why: "You own the harness." },
+      { q: "Handoffs + guardrails in your process…", options: ["Agents SDK", "Only CSS", "EXPLAIN", "pg_stat"], answer: 0, why: "App-owned runner." },
+      { q: "Managed coding agent with isolated exec…", options: ["Must be LangGraph", "Agents API + sandboxes", "Only Mem0", "Semantic cache"], answer: 1, why: "Managed harness + sandbox." },
+    ],
+    practice: [
+      "Run each preset; write the matched surface.",
+      "Force alwaysManaged and note which jobs break.",
+      "Map one internal feature to Responses vs SDK vs Agents API.",
+    ],
+    interview: [
+      { q: "Which OpenAI agent surface do you pick?", a: "Responses when I own the loop; Agents SDK when I want handoffs and guardrails inside my process; Agents API when I want a managed coding harness with sandboxes. I name the surface explicitly — “Agents” alone is ambiguous." },
+    ],
+    resources: [
+      { label: "OpenAI — Agents overview", href: "https://developers.openai.com/api/docs/guides/agents" },
+      { label: "Agents SDK (Python)", href: "https://openai.github.io/openai-agents-python/" },
+      { label: "Agents API overview", href: "https://developers.openai.com/api/docs/guides/agents-api/overview" },
     ],
   },
   {
@@ -295,7 +438,7 @@ Production pattern: sandbox the driver, approve risky actions, bound steps, pref
 | Durable graphs, interrupts, Postgres checkpoints | **LangGraph.js** |
 | Lightweight official tool loop | **OpenAI Agents JS** |
 
-Same least-agency rules apply. This gym recommends a stack from the product need — no API key.`,
+If you already know **Express + React**, AI SDK is the streaming UI layer that feels closest to product work you ship today; reach for LangGraph.js when you need durable HITL (same durability story as Python). Same least-agency rules apply. This gym recommends a stack from the product need — no API key.`,
     goals: [
       "Match UI streaming vs HITL durability to a TS library",
       "Say what AI SDK does not replace (checkpointers)",
@@ -322,6 +465,7 @@ Same least-agency rules apply. This gym recommends a stack from the product need
     ],
     resources: [
       { label: "Vercel AI SDK", href: "https://ai-sdk.dev/docs/introduction" },
+      { label: "AI SDK 7 migration", href: "https://ai-sdk.dev/docs/migration-guides/migration-guide-7-0" },
       { label: "LangGraph.js", href: "https://docs.langchain.com/oss/javascript/langgraph/" },
       { label: "OpenAI Agents JS", href: "https://openai.github.io/openai-agents-js/" },
     ],

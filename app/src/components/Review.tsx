@@ -32,6 +32,23 @@ const QUESTIONS: { q: string; lesson: string; points: string[] }[] = [
   { q: "How do Agent Skills relate to MCP?", lesson: "mcp-2", points: ["Skills = procedures (SKILL.md); MCP tools = capabilities", "Progressive list→get loading", "MCP Skills extension can serve versioned skill:// resources", "Verify digests; treat skill text as untrusted"] },
   { q: "MCP vs A2A — when each?", lesson: "fd-a2a", points: ["MCP: agents ↔ tools/data (vertical)", "A2A: peer agents with Agent Cards + tasks (horizontal)", "Don’t fake peers as MCP tools", "Authenticate/allowlist Agent Cards"] },
   { q: "When do you disaggregate prefill from decode?", lesson: "inf-2", points: ["Long prefills contend with interactive decode on one pool", "llm-d-style P/D pools + KV transfer", "Route by request class (main/subagent/compact)", "Measure task success + latency, not only tok/s"] },
+  { q: "When does agentic RAG beat a single retrieve-and-answer pass, and how do you bound it?", lesson: "rag-3", points: ["Overkill for a stable FAQ with strong hybrid hits", "Loop only when the grader says evidence is weak", "Cap rewrite and retrieve rounds", "Refuse or ask a clarifying question when grading stays low"] },
+  { q: "How do you test a LangChain agent without calling a real model?", lesson: "lc-3", points: ["fakeModel returns scripted tool calls", "Assert side effects (rows written, tools called), not reply text", "Middleware: PII redaction, call limits, HITL, fallback", "HITL needs a checkpointer to save the paused run"] },
+  { q: "What does a LangGraph node return, and why can a graph stop silently?", lesson: "lg-1", points: ["Nodes return partial updates, not the whole state", "Compile before invoke", "A node with no outgoing edge ends the run", "Read state after each step to debug"] },
+  { q: "Overwrite or append: how do you choose a reducer per state key?", lesson: "lg-2", points: ["Lists need an append reducer or each write replaces the last", "add_messages merges by message id", "Parallel writes to a key with no reducer raise InvalidUpdateError", "Status-like keys stay overwrite"] },
+  { q: "How do you branch a graph safely?", lesson: "lg-3", points: ["add_conditional_edges with an explicit path map", "Every label the router can return must be mapped, or it raises", "Every branch needs a path to END", "Don't mix add_edge and conditional edges from one node"] },
+  { q: "How does the tool-calling loop work in LangGraph?", lesson: "lg-4", points: ["llm → tools (conditional) → llm loop", "tools_condition returns END when there are no tool calls", "A missing tools → llm edge ends the run after the tool", "Assert call order in a test; enforce in code if it matters"] },
+  { q: "Which streaming mode do you pick for a UI?", lesson: "lg-7", points: ["messages for token-by-token chat", "updates for per-node changes such as a live board", "values for full state snapshots", "debug for retries and errors; subgraphs=True for nested events"] },
+  { q: "When and how do you compose subgraphs?", lesson: "lg-8", points: ["Use a subgraph for a self-contained process another team owns or reuses", "A different schema needs a wrapper node that maps fields", "subgraphs=True to stream child events", "Don't add a schema-mismatched graph as a plain node"] },
+  { q: "How do you test and debug a LangGraph?", lesson: "lg-10", points: ["Fresh graph per test so checkpoints don't leak", "Assert routing or queue, not just the final prose", "A trajectory evaluator checks the node or tool sequence", "Time travel from a checkpoint to replay a bad run"] },
+  { q: "Walk through a multi-step agent capstone: what protects each rule?", lesson: "lg-11", points: ["Interrupt before the booking tool plus a checkpointer: no booking before approval", "Emergencies route to dispatch, never to routine slots", "Stable thread id per customer (phone number or conversation id)", "Count tool rounds in state and stop past a limit"] },
+  { q: "Design an invoice approval workflow with an LLM in it.", lesson: "lg-invoice", points: ["Validity is code: deterministic, testable, auditable", "Interrupt for approval; resume the same thread from PostgresSaver", "Unique key on the ledger so retries write one row", "Side effects only after approval, never before"] },
+  { q: "Why is keyset pagination faster than OFFSET, and what can go wrong?", lesson: "pg-11", points: ["OFFSET reads and discards the skipped rows", "Keyset seeks from the last seen key through an index", "Add a unique tiebreaker to the sort key", "work_mem is per operation, per connection: don't raise it globally"] },
+  { q: "How do you find your most expensive queries and scale connections?", lesson: "pg-13", points: ["pg_stat_statements ranked by total time, not the slowest single call", "Pooling (PgBouncer transaction mode) shares a few server connections", "Partition by the key and confirm pruning in EXPLAIN", "Filters must hit the raw partition key, not a wrapped function"] },
+  { q: "Explain a finished agent project in two minutes using the four-part structure.", lesson: "review-1", points: ["Decision and the constraint that forced it", "The mechanism that makes it safe or correct", "A number or failing case from your own runs", "The limit: what you would monitor or change next"] },
+  { q: "OpenAI Responses vs Agents SDK vs Agents API — when each?", lesson: "fd-runtime", points: ["Responses: you own the loop", "Agents SDK: app-owned handoffs/guardrails/sessions", "Agents API: managed coding harness + sandboxes", "Never say “Agents” without naming the surface"] },
+  { q: "How do you automate a legacy vendor portal safely?", lesson: "cu-2", points: ["Hybrid: Playwright for stable steps", "Stagehand/browser-use for ambiguous UI", "Sandbox + step budgets; page text untrusted", "HITL on destructive clicks"] },
+  { q: "Mem0 vs Letta vs Graphiti — how do you choose?", lesson: "ops-4", points: ["Mem0-style for simple extracted facts", "Letta-style editable blocks for long-lived agents", "Graphiti for temporal supersession + provenance", "Benchmark vs full-context / turn search on your traces"] },
 ];
 
 /** Total interview-drill prompts — used by progress meters. */
@@ -64,6 +81,10 @@ export function Review({ go }: { go: (id: string) => void }) {
         <div className="crumbs"><span className="track-dot" /> Day 21 · Interview review</div>
         <h1>Answer each aloud in under two minutes</h1>
         <p className="scenario"><span>How</span>Pick a question, start the timer, answer out loud using your own lab runs, then compare with the outline and rate yourself honestly.</p>
+        <div className="lesson-stats">
+          <button className="btn" onClick={() => go("review-1")}>Prep lesson: four-part structure →</button>
+          <button className="btn" onClick={() => go("path")}>Guided path day 16</button>
+        </div>
       </header>
 
       <div className="drill">

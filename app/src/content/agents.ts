@@ -136,7 +136,7 @@ Use createAgent when the *model* should decide the order of steps. When *your co
     id: "lc-3", track: "langchain", day: 5, minutes: 100,
     title: "Middleware and tests with a fake model",
     scenario: "Harden the triage agent: redact emails, cap model calls, require approval for refunds, survive a provider outage.",
-    intro: `**Middleware** wraps the agent loop with hooks that become real graph nodes: \`before_model\`, \`after_model\`, \`wrap_model_call\`, \`wrap_tool_call\`. The built-ins cover most production needs:
+    intro: `**Middleware** wraps the agent loop with hooks that become real graph nodes: \`before_model\`, \`after_model\`, \`wrap_model_call\`, \`wrap_tool_call\` — like Express middleware, but around the model/tool loop instead of HTTP. The built-ins cover most production needs:
 
 - \`piiMiddleware\` rewrites messages before the model sees them (it replaces the message **by id**, the add_messages reducer from day 4)
 - \`modelCallLimitMiddleware\` stops runaway loops cleanly
@@ -200,6 +200,9 @@ Start deterministic. This graph has no LLM at all, and that's the point: most of
     ],
     practice: ["Add a score_lead node (zip in service area → hot, else cold) before build_crm_draft.", "Turn on the validate_zip experiment and run the bad-zip preset."],
     stretch: "Read “Thinking in the Graph API” and redraw this pipeline as you would for a real CRM: which steps could fail, and where would you put retries?",
+    interview: [
+      { q: "What is a LangGraph StateGraph in one minute?", a: "Shared state channels plus nodes that return partial updates, connected by edges. You compile once, then invoke or stream. Most production graphs are mostly code nodes with a model in one or two places — start deterministic, add the LLM where judgment is required." },
+    ],
     resources: [
       { label: "Graph API overview", href: `${DOCS}/graph-api` },
       { label: "Thinking in the Graph API", href: `${DOCS}/thinking-in-graph-api` },
@@ -224,6 +227,9 @@ Chat history uses \`add_messages\`: it appends new messages but **replaces** a m
       { q: "Which key should NOT have an append reducer?", options: ["audit_events", "messages", "status", "tool_calls_made"], answer: 2, why: "Status is a current value. You want the latest, not a list of every status ever." },
     ],
     practice: ["Remove the reducer in the simulator and confirm only the last note survives.", "In the Python example, edit one SMS message by reusing its id with add_messages."],
+    interview: [
+      { q: "When do you use an append reducer vs overwrite?", a: "Overwrite for current values like status. Append (or add_messages) for audit trails and chat history. Without a reducer, parallel writes last-write-win and lists silently drop earlier updates — that’s a common InvalidUpdateError cause too." },
+    ],
     resources: [
       { label: "Graph API: state and reducers", href: `${DOCS}/graph-api#reducers` },
       { label: "Memory (short-term / long-term)", href: `${DOCS}/add-memory` },
@@ -248,6 +254,9 @@ Order matters inside the classifier: “gas smell + invoice” must go to dispat
     ],
     practice: ["Add a spam path (toggle shows the idea) in the Python and TS code.", "Port the triage router to TypeScript yourself without looking, then diff with stages/03."],
     stretch: "Fan out with Send: FAQ reply and a CRM note in parallel, then join. Read Send & Command first.",
+    interview: [
+      { q: "How do you design a safe conditional router?", a: "Every label the route function can return must be in the path map, including END. Order checks by product priority — emergencies before billing. Missing labels fail at runtime; I’d rather catch that in a trajectory test than in production." },
+    ],
     resources: [
       { label: "Graph API: conditional edges", href: `${DOCS}/graph-api#conditional-edges` },
       { label: "Workflows and agents", href: `${DOCS}/workflows-agents` },
@@ -271,6 +280,9 @@ Building it yourself shows where to add policy: ordering rules (“CRM before sl
       { q: "What does tools_condition return when the last AIMessage has no tool calls?", options: ["\"tools\"", "END", "\"llm\"", "None"], answer: 1, why: "That's the loop's exit." },
     ],
     practice: ["Add book_slot(slot_id, customer_id) and require a CRM id before booking.", "Switch on “model skips CRM” and describe the eval that would catch it."],
+    interview: [
+      { q: "How is the LangGraph tool loop different from createAgent?", a: "Same shape: llm with tools bound, tools node, conditional edge while tool_calls remain, edge back to llm. Building it by hand shows where to enforce ordering, approvals, and round limits — prompts guide, trajectory assertions and code enforce." },
+    ],
     resources: [
       { label: "Workflows and agents: ToolNode", href: `${DOCS}/workflows-agents` },
       { label: "Quickstart (calculator agent)", href: `${DOCS}/quickstart` },
@@ -391,6 +403,9 @@ You haven't run evals in production yet, so treat this as new ground and be hone
     ],
     practice: ["Break triage so emergencies hit FAQ and confirm the test fails, then fix it.", "Write the same routing tests in TypeScript for the invoice validate node.", "In Checkpoints, fork a run after classify with {\"queue\": \"billing\"}."],
     stretch: "Design three LangSmith dataset rows for the reception agent: final response, single tool choice, trajectory.",
+    interview: [
+      { q: "What do you assert on a LangGraph agent in CI?", a: "Path and tools first: which queue, which tool names and order — not whether the reply “sounds helpful.” Fresh graph per test so checkpoints don’t leak. Then LangSmith datasets for final/step/trajectory on real models; time travel when debugging a bad fork." },
+    ],
     resources: [
       { label: "Test (LangGraph)", href: `${DOCS}/test` },
       { label: "Time travel", href: `${DOCS}/use-time-travel` },
@@ -418,6 +433,9 @@ Subgraphs keep big workflows readable and let teams own pieces. Their events onl
       { q: "Good reason to make something a subgraph?", options: ["It saves tokens", "It's a self-contained process another team owns or reuses", "Graphs over 5 nodes must be split", "Streaming requires it"], answer: 1, why: "Composition and ownership, like modules in code." },
     ],
     practice: ["Stream the parent with subgraphs=True and name a child node in the output.", "Flip the “no crack” experiment and check the quote."],
+    interview: [
+      { q: "When do you extract a LangGraph subgraph?", a: "When a self-contained process is owned or reused by another team, or the parent schema doesn’t match. Shared keys can mount the child directly; different schemas need a wrapper that maps fields. Stream with subgraphs=True to see nested node names." },
+    ],
     resources: [
       { label: "Subgraphs", href: `${DOCS}/use-subgraphs` },
       { label: "Academy: sub-graph.ipynb", href: "https://github.com/langchain-ai/langchain-academy/blob/main/module-4/sub-graph.ipynb" },

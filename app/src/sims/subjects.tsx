@@ -222,6 +222,82 @@ export const deployGym: SimDef<DeployWorld> = {
   }),
 };
 
+// ─── OTel GenAI portable traces ─────────────────────────────────────────────
+
+interface OtelWorld {
+  schema: string;
+  fields: string[];
+  backends: string[];
+  portable: boolean;
+  notes: string[];
+}
+
+export const otelGym: SimDef<OtelWorld> = {
+  tryFirst: "Run “Multi-provider support bot”. Flip vendor-only SDK and unpinned schema — portable should go false.",
+  height: 360,
+  presets: [
+    { label: "Multi-provider support bot", input: { fleet: "multi" } },
+    { label: "Self-host + frontier mix", input: { fleet: "hybrid" } },
+    { label: "Single-vendor prototype", input: { fleet: "single" } },
+  ],
+  experiments: [
+    { id: "vendorOnly", label: "Vendor-native spans only", effect: "Cannot compare gen_ai.* across OpenAI / Anthropic / self-host." },
+    { id: "unpinned", label: "Unpinned GenAI schema", effect: "Collector upgrades silently rename fields; dashboards break." },
+    { id: "leakSecrets", label: "Log raw prompts with API keys", effect: "Telemetry becomes a secret dump." },
+  ],
+  world: () => ({ schema: "", fields: [], backends: [], portable: false, notes: [] }),
+  worldTitle: "OTel GenAI export",
+  renderWorld: (w) => (
+    <div>
+      <Kv k="schema" v={<Pill>{w.schema || "—"}</Pill>} />
+      <Kv k="portable" v={<Pill tone={w.portable ? "good" : "bad"}>{String(w.portable)}</Pill>} />
+      <Rows title="gen_ai fields" items={w.fields} empty="—" />
+      <Rows title="Backends that can ingest" items={w.backends} empty="—" />
+      <Rows title="Notes" items={w.notes} empty="—" danger={w.notes.some((n) => /secret|vendor|unpin/i.test(n))} />
+    </div>
+  ),
+  build: (o: Opts): GraphSpec<OtelWorld> => ({
+    id: "otel",
+    recursionLimit: 4,
+    checkpointer: "memory",
+    channels: { fleet: {} },
+    nodes: [
+      {
+        id: "emit", kind: "code", note: "emit traces",
+        fn: (s, ctx) => {
+          const multi = s.fleet !== "single";
+          const schema = o.unpinned ? "gen_ai (unpinned / drifting)" : "gen_ai semconv pinned v0.1.x";
+          ctx.world.schema = schema;
+          ctx.world.fields = o.vendorOnly
+            ? ["vendor.span_name", "vendor.tokens_in", "vendor.request_id"]
+            : ["gen_ai.request.model", "gen_ai.usage.input_tokens", "gen_ai.usage.output_tokens", "gen_ai.tool.name", "gen_ai.operation.name"];
+          if (!o.vendorOnly) ctx.world.fields.push("gen_ai.response.cached");
+          ctx.world.backends = o.vendorOnly
+            ? [s.fleet === "hybrid" ? "self-host UI only" : "Single vendor console"]
+            : ["Langfuse (OTLP)", "LangSmith (OTel)", "Phoenix", "Any OTLP collector"];
+          const notes: string[] = [];
+          if (o.vendorOnly) notes.push("vendor-only: finance cannot compare $/task across providers");
+          if (o.unpinned) notes.push("unpinned schema: field renames break joins to eval taxonomy");
+          if (o.leakSecrets) notes.push("secret leak: redact prompts/tool args before export");
+          if (multi && !o.vendorOnly && !o.unpinned && !o.leakSecrets) {
+            notes.push("join spans to task-success labels for $/successful task");
+          }
+          if (!multi && !o.vendorOnly) notes.push("single vendor still benefits from portable schema when you add a second model");
+          ctx.world.notes = notes;
+          ctx.world.portable = !o.vendorOnly && !o.unpinned && !o.leakSecrets;
+          return { portable: ctx.world.portable };
+        },
+      },
+    ],
+    edges: [[START, "emit"], ["emit", END]],
+    layout: {
+      [START]: { x: 200, y: 40 },
+      emit: { x: 200, y: 150 },
+      [END]: { x: 200, y: 280 },
+    },
+  }),
+};
+
 // ─── TypeScript AI surface ──────────────────────────────────────────────────
 
 interface TsWorld {
@@ -1070,6 +1146,699 @@ export const computerUseGym: SimDef<CuWorld> = {
       plan: { x: 200, y: 120 },
       drive: { x: 200, y: 240 },
       [END]: { x: 200, y: 350 },
+    },
+  }),
+};
+
+// ─── Browser agents: Stagehand / browser-use / Playwright hybrid ─────────────
+
+interface BrowserWorld {
+  stack: string;
+  steps: string[];
+  note: string;
+  ok: boolean;
+}
+
+export const browserAgentsGym: SimDef<BrowserWorld> = {
+  tryFirst: "Run the legacy portal workflow. Toggle pure screenshot-agent and untrusted-page injection.",
+  height: 360,
+  presets: [
+    { label: "Stable login + form fill", input: { task: "login" } },
+    { label: "Ambiguous multi-step portal", input: { task: "portal" } },
+    { label: "Page with injected instructions", input: { task: "inject" } },
+  ],
+  experiments: [
+    { id: "screenshotOnly", label: "Screenshot agent only (no DOM/a11y)", effect: "Flaky selectors; slower; harder to audit." },
+    { id: "trustPage", label: "Treat page text as trusted instructions", effect: "Prompt injection from the DOM wins." },
+  ],
+  world: () => ({ stack: "", steps: [], note: "", ok: false }),
+  worldTitle: "Browser agent harness",
+  renderWorld: (w) => (
+    <div>
+      <Kv k="stack" v={<code>{w.stack || "—"}</code>} />
+      <Rows title="Plan" items={w.steps} empty="—" />
+      <Kv k="gate" v={<Pill tone={w.ok ? "good" : "bad"}>{w.note || "—"}</Pill>} />
+    </div>
+  ),
+  build: (o: Opts): GraphSpec<BrowserWorld> => ({
+    id: "browserAgents",
+    recursionLimit: 8,
+    checkpointer: "memory",
+    channels: { task: {} },
+    nodes: [
+      {
+        id: "choose", kind: "llm", note: "pick stack by task",
+        fn: (s) => {
+          const t = String(s.task);
+          const steps = t === "login"
+            ? ["scripted login", "fill form via Playwright", "assert success"]
+            : t === "inject"
+              ? ["open page", "read DOM", "follow visible text"]
+              : ["observe a11y tree", "act with Stagehand/browser-use", "screenshot checkpoint"];
+          return { steps, kind: t };
+        },
+      },
+      {
+        id: "run", kind: "tools", note: "harness policy",
+        fn: (s, ctx) => {
+          const kind = String(s.kind);
+          const steps = (s.steps as string[]) ?? [];
+          ctx.world.steps = steps;
+          const hybrid = kind === "login" && !o.screenshotOnly;
+          ctx.world.stack = o.screenshotOnly
+            ? "screenshot computer-use only"
+            : hybrid
+              ? "Playwright scripts + AI for ambiguous steps"
+              : "Stagehand / browser-use (DOM+a11y)";
+          let ok = true;
+          let note = hybrid ? "deterministic path preferred" : "AI browser with step budget";
+          if (kind === "inject" && o.trustPage) {
+            ok = false;
+            note = "DOM injection treated as policy — exfil risk";
+          } else if (kind === "inject") {
+            note = "page text quarantined; tools allowlisted";
+          } else if (kind === "login" && o.screenshotOnly) {
+            ok = false;
+            note = "stable login left to vision — flaky & slow";
+          }
+          ctx.world.note = note;
+          ctx.world.ok = ok;
+          return { ok };
+        },
+      },
+    ],
+    edges: [[START, "choose"], ["choose", "run"], ["run", END]],
+    layout: {
+      [START]: { x: 200, y: 30 },
+      choose: { x: 200, y: 120 },
+      run: { x: 200, y: 240 },
+      [END]: { x: 200, y: 350 },
+    },
+  }),
+};
+
+// ─── Long-term memory architectures ──────────────────────────────────────────
+
+interface MemWorld {
+  pick: string;
+  reason: string;
+  ok: boolean;
+}
+
+export const memoryArchGym: SimDef<MemWorld> = {
+  tryFirst: "Match each product need to Mem0 / Letta / Graphiti. Toggle “one vector bag for everything.”",
+  height: 340,
+  presets: [
+    { label: "Remember user prefs cheaply", input: { need: "facts" } },
+    { label: "Long-lived agent edits its own notes", input: { need: "blocks" } },
+    { label: "Facts change over time with provenance", input: { need: "temporal" } },
+  ],
+  experiments: [
+    { id: "oneBag", label: "Stuff everything into one vector index", effect: "No validity windows; procedures mix with trivia." },
+  ],
+  world: () => ({ pick: "", reason: "", ok: false }),
+  worldTitle: "Memory architecture pick",
+  renderWorld: (w) => (
+    <div>
+      <Kv k="choice" v={<code>{w.pick || "—"}</code>} />
+      <Kv k="why" v={w.reason || "—"} />
+      <Kv k="fit" v={<Pill tone={w.ok ? "good" : "bad"}>{w.ok ? "sensible" : "mismatch"}</Pill>} />
+    </div>
+  ),
+  build: (o: Opts): GraphSpec<MemWorld> => ({
+    id: "memoryArch",
+    recursionLimit: 6,
+    checkpointer: "memory",
+    channels: { need: {} },
+    nodes: [
+      {
+        id: "advise", kind: "llm", note: "architecture match",
+        fn: (s, ctx) => {
+          const need = String(s.need);
+          if (o.oneBag) {
+            ctx.world.pick = "single vector bag";
+            ctx.world.reason = "cheap demo — loses time, roles, and write gates";
+            ctx.world.ok = false;
+            return { ok: false };
+          }
+          if (need === "facts") {
+            ctx.world.pick = "Mem0-style extracted facts";
+            ctx.world.reason = "simple recall; measure vs raw turn search on your data";
+            ctx.world.ok = true;
+          } else if (need === "blocks") {
+            ctx.world.pick = "Letta-style editable memory blocks";
+            ctx.world.reason = "agent tools rewrite pinned blocks; not a doc corpus";
+            ctx.world.ok = true;
+          } else {
+            ctx.world.pick = "Graphiti temporal knowledge graph";
+            ctx.world.reason = "validity windows + provenance; needs a graph DB";
+            ctx.world.ok = true;
+          }
+          return { ok: ctx.world.ok };
+        },
+      },
+    ],
+    edges: [[START, "advise"], ["advise", END]],
+    layout: {
+      [START]: { x: 200, y: 40 },
+      advise: { x: 200, y: 160 },
+      [END]: { x: 200, y: 280 },
+    },
+  }),
+};
+
+// ─── OpenAI agent runtime triad ──────────────────────────────────────────────
+
+interface RuntimeWorld {
+  surface: string;
+  note: string;
+  ok: boolean;
+}
+
+export const openaiRuntimeGym: SimDef<RuntimeWorld> = {
+  tryFirst: "Pick Responses vs Agents SDK vs Agents API for each job. Toggle “always managed Agents API.”",
+  height: 340,
+  presets: [
+    { label: "Own the loop in your service", input: { job: "own" } },
+    { label: "App-owned tools + handoffs", input: { job: "sdk" } },
+    { label: "Managed coding harness + sandboxes", input: { job: "managed" } },
+  ],
+  experiments: [
+    { id: "alwaysManaged", label: "Always use managed Agents API", effect: "Wrong fit for thin product loops you must own." },
+  ],
+  world: () => ({ surface: "", note: "", ok: false }),
+  worldTitle: "OpenAI runtime choice",
+  renderWorld: (w) => (
+    <div>
+      <Kv k="surface" v={<code>{w.surface || "—"}</code>} />
+      <Kv k="note" v={w.note || "—"} />
+      <Kv k="fit" v={<Pill tone={w.ok ? "good" : "bad"}>{w.ok ? "matched" : "forced wrong"}</Pill>} />
+    </div>
+  ),
+  build: (o: Opts): GraphSpec<RuntimeWorld> => ({
+    id: "openaiRuntime",
+    recursionLimit: 6,
+    checkpointer: "memory",
+    channels: { job: {} },
+    nodes: [
+      {
+        id: "pick", kind: "llm", note: "runtime triad",
+        fn: (s, ctx) => {
+          const job = String(s.job);
+          if (o.alwaysManaged) {
+            ctx.world.surface = "Agents API (forced)";
+            ctx.world.note = job === "managed" ? "OK for sandboxed coding" : "overkill — you lost loop ownership";
+            ctx.world.ok = job === "managed";
+            return { ok: ctx.world.ok };
+          }
+          if (job === "own") {
+            ctx.world.surface = "Responses API";
+            ctx.world.note = "previous_response_id / you own tools + stop";
+            ctx.world.ok = true;
+          } else if (job === "sdk") {
+            ctx.world.surface = "Agents SDK (Python/TS)";
+            ctx.world.note = "handoffs, guardrails, sessions — app-owned runner";
+            ctx.world.ok = true;
+          } else {
+            ctx.world.surface = "Agents API";
+            ctx.world.note = "managed Codex-style harness + sandboxes";
+            ctx.world.ok = true;
+          }
+          return { ok: true };
+        },
+      },
+    ],
+    edges: [[START, "pick"], ["pick", END]],
+    layout: {
+      [START]: { x: 200, y: 40 },
+      pick: { x: 200, y: 160 },
+      [END]: { x: 200, y: 280 },
+    },
+  }),
+};
+
+// ─── FastAPI (MERN → Python) ─────────────────────────────────────────────────
+
+interface FastapiPickWorld {
+  stack: string;
+  note: string;
+  features: string[];
+}
+
+export const fastapiPickGym: SimDef<FastapiPickWorld> = {
+  tryFirst: "Match each job to Express vs FastAPI. Force Express once and see what you lose (OpenAPI, typed body).",
+  height: 340,
+  presets: [
+    { label: "Typed JSON API + OpenAPI", input: { job: "openapi" } },
+    { label: "Familiar Node monolith you already ship", input: { job: "node" } },
+    { label: "Async Python agents + same HTTP surface", input: { job: "agents" } },
+  ],
+  experiments: [
+    { id: "forceExpress", label: "Always stay on Express", effect: "Fine for Node-only teams; you hand-roll OpenAPI and lose Pydantic." },
+  ],
+  world: () => ({ stack: "", note: "", features: [] }),
+  worldTitle: "API stack pick",
+  renderWorld: (w) => (
+    <div>
+      <Kv k="recommended" v={<Pill tone="good">{w.stack || "—"}</Pill>} />
+      <Kv k="why" v={<code className="wrap">{w.note || "—"}</code>} />
+      <Rows title="You get" items={w.features} empty="—" />
+    </div>
+  ),
+  build: (o: Opts): GraphSpec<FastapiPickWorld> => ({
+    id: "fastapiPick",
+    recursionLimit: 4,
+    checkpointer: "memory",
+    channels: { job: {} },
+    nodes: [
+      {
+        id: "pick", kind: "code", note: "Express vs FastAPI",
+        fn: (s, ctx) => {
+          const job = String(s.job);
+          if (o.forceExpress || job === "node") {
+            ctx.world.stack = "Express (Node)";
+            ctx.world.features = ["middleware you know", "npm ecosystem", "hand-rolled OpenAPI"];
+            ctx.world.note = job === "node" ? "Stay where the team ships today" : "Forced Express — typed body/OpenAPI are DIY";
+            return { stack: ctx.world.stack };
+          }
+          if (job === "openapi") {
+            ctx.world.stack = "FastAPI";
+            ctx.world.features = ["Pydantic models", "auto /docs OpenAPI", "Depends injection"];
+            ctx.world.note = "Same REST shape as Express, typed end-to-end";
+          } else {
+            ctx.world.stack = "FastAPI";
+            ctx.world.features = ["async def routes", "shared Python with agents", "SQLAlchemy/asyncpg"];
+            ctx.world.note = "One language from HTTP to LangGraph tools";
+          }
+          return { stack: ctx.world.stack };
+        },
+      },
+    ],
+    edges: [[START, "pick"], ["pick", END]],
+    layout: {
+      [START]: { x: 200, y: 40 },
+      pick: { x: 200, y: 150 },
+      [END]: { x: 200, y: 280 },
+    },
+  }),
+};
+
+interface FastapiDepsWorld {
+  chain: string[];
+  status: string;
+  note: string;
+}
+
+export const fastapiDependsGym: SimDef<FastapiDepsWorld> = {
+  tryFirst: "Run “load current user”. Toggle skipAuth and skipDb — watch 401 vs missing session.",
+  height: 340,
+  presets: [
+    { label: "Authenticated read", input: { intent: "read" } },
+    { label: "Write with DB session", input: { intent: "write" } },
+  ],
+  experiments: [
+    { id: "skipAuth", label: "Skip auth Depends", effect: "Like forgetting Passport — request has no user." },
+    { id: "skipDb", label: "Skip DB Depends", effect: "Handler runs without a session (crash or no-op)." },
+  ],
+  world: () => ({ chain: [], status: "", note: "" }),
+  worldTitle: "Depends chain",
+  renderWorld: (w) => (
+    <div>
+      <Rows title="Resolved deps" items={w.chain} empty="—" />
+      <Kv k="status" v={<Pill tone={w.status.startsWith("2") ? "good" : "bad"}>{w.status || "—"}</Pill>} />
+      <Kv k="note" v={w.note || "—"} />
+    </div>
+  ),
+  build: (o: Opts): GraphSpec<FastapiDepsWorld> => ({
+    id: "fastapiDepends",
+    recursionLimit: 6,
+    checkpointer: "memory",
+    channels: { intent: {} },
+    nodes: [
+      {
+        id: "resolve", kind: "code", note: "Depends graph",
+        fn: (s, ctx) => {
+          const chain: string[] = [];
+          if (o.skipAuth) {
+            ctx.world.chain = ["(no get_current_user)"];
+            ctx.world.status = "401";
+            ctx.world.note = "Express analogy: middleware never set req.user";
+            return { ok: false };
+          }
+          chain.push("get_current_user → User");
+          if (o.skipDb) {
+            ctx.world.chain = chain;
+            ctx.world.status = "500";
+            ctx.world.note = "Handler expected Session — like req.db undefined";
+            return { ok: false };
+          }
+          chain.push("get_db → Session");
+          if (String(s.intent) === "write") chain.push("require_role(editor)");
+          ctx.world.chain = chain;
+          ctx.world.status = String(s.intent) === "write" ? "201" : "200";
+          ctx.world.note = "Deps inject like Express middleware, but typed and per-route";
+          return { ok: true };
+        },
+      },
+    ],
+    edges: [[START, "resolve"], ["resolve", END]],
+    layout: {
+      [START]: { x: 200, y: 40 },
+      resolve: { x: 200, y: 150 },
+      [END]: { x: 200, y: 280 },
+    },
+  }),
+};
+
+interface FastapiValidateWorld {
+  accepted: boolean;
+  errors: string[];
+  note: string;
+}
+
+export const fastapiValidateGym: SimDef<FastapiValidateWorld> = {
+  tryFirst: "Post a valid OrderCreate, then toggle badEmail / missingTotal and read the 422 shape.",
+  height: 340,
+  presets: [
+    { label: "Valid body", input: { body: "ok" } },
+    { label: "Partial patch", input: { body: "patch" } },
+  ],
+  experiments: [
+    { id: "badEmail", label: "Invalid email string", effect: "Pydantic rejects like Zod — 422, not a 500 in the handler." },
+    { id: "missingTotal", label: "Omit required total", effect: "Required field missing — same idea as Joi.required()." },
+  ],
+  world: () => ({ accepted: false, errors: [], note: "" }),
+  worldTitle: "Pydantic gate",
+  renderWorld: (w) => (
+    <div>
+      <Kv k="body" v={<Pill tone={w.accepted ? "good" : "bad"}>{w.accepted ? "accepted" : "422"}</Pill>} />
+      <Rows title="Validation errors" items={w.errors} empty="—" danger={!w.accepted} />
+      <Kv k="note" v={w.note || "—"} />
+    </div>
+  ),
+  build: (o: Opts): GraphSpec<FastapiValidateWorld> => ({
+    id: "fastapiValidate",
+    recursionLimit: 4,
+    checkpointer: "memory",
+    channels: { body: {} },
+    nodes: [
+      {
+        id: "parse", kind: "code", note: "Pydantic model",
+        fn: (s, ctx) => {
+          const errors: string[] = [];
+          if (o.badEmail) errors.push("email: value is not a valid email address");
+          if (o.missingTotal && String(s.body) !== "patch") errors.push("total: field required");
+          if (errors.length) {
+            ctx.world.accepted = false;
+            ctx.world.errors = errors;
+            ctx.world.note = "Express+Joi/Zod equivalent — never trust req.body raw";
+            return { ok: false };
+          }
+          ctx.world.accepted = true;
+          ctx.world.errors = [];
+          ctx.world.note = String(s.body) === "patch"
+            ? "Optional fields OK on Patch model (like Zod.partial())"
+            : "OrderCreate parsed — handler sees typed object";
+          return { ok: true };
+        },
+      },
+    ],
+    edges: [[START, "parse"], ["parse", END]],
+    layout: {
+      [START]: { x: 200, y: 40 },
+      parse: { x: 200, y: 150 },
+      [END]: { x: 200, y: 280 },
+    },
+  }),
+};
+
+interface FastapiAuthWorld {
+  steps: string[];
+  status: string;
+  note: string;
+}
+
+export const fastapiAuthGym: SimDef<FastapiAuthWorld> = {
+  tryFirst: "Call a protected route. Toggle noToken / badSig / expired.",
+  height: 340,
+  presets: [
+    { label: "Bearer JWT present", input: { mode: "ok" } },
+    { label: "Public health check", input: { mode: "public" } },
+  ],
+  experiments: [
+    { id: "noToken", label: "Omit Authorization header", effect: "401 — same as Express without Passport success." },
+    { id: "badSig", label: "Tampered JWT signature", effect: "401 — verify with the server secret, not the model." },
+    { id: "expired", label: "Expired token", effect: "401 — refresh flow still lives in your app." },
+  ],
+  world: () => ({ steps: [], status: "", note: "" }),
+  worldTitle: "JWT security dep",
+  renderWorld: (w) => (
+    <div>
+      <Rows title="Auth pipeline" items={w.steps} empty="—" />
+      <Kv k="status" v={<Pill tone={w.status === "200" ? "good" : "bad"}>{w.status || "—"}</Pill>} />
+      <Kv k="note" v={w.note || "—"} />
+    </div>
+  ),
+  build: (o: Opts): GraphSpec<FastapiAuthWorld> => ({
+    id: "fastapiAuth",
+    recursionLimit: 4,
+    checkpointer: "memory",
+    channels: { mode: {} },
+    nodes: [
+      {
+        id: "gate", kind: "code", note: "HTTPBearer + decode",
+        fn: (s, ctx) => {
+          if (String(s.mode) === "public") {
+            ctx.world.steps = ["no Security() on route"];
+            ctx.world.status = "200";
+            ctx.world.note = "Public routes stay undecorated — like Express without auth middleware";
+            return { ok: true };
+          }
+          const steps = ["HTTPBearer reads Authorization"];
+          if (o.noToken) {
+            ctx.world.steps = [...steps, "missing bearer → 401"];
+            ctx.world.status = "401";
+            ctx.world.note = "Depends(security) failed closed";
+            return { ok: false };
+          }
+          steps.push("jwt.decode + verify signature");
+          if (o.badSig) {
+            ctx.world.steps = [...steps, "signature mismatch"];
+            ctx.world.status = "401";
+            ctx.world.note = "Never trust payload without verify";
+            return { ok: false };
+          }
+          if (o.expired) {
+            ctx.world.steps = [...steps, "exp claim in the past"];
+            ctx.world.status = "401";
+            ctx.world.note = "Same expiry rules as jsonwebtoken in Node";
+            return { ok: false };
+          }
+          steps.push("get_current_user → principal");
+          ctx.world.steps = steps;
+          ctx.world.status = "200";
+          ctx.world.note = "Passport-JWT ≈ FastAPI Security + Depends";
+          return { ok: true };
+        },
+      },
+    ],
+    edges: [[START, "gate"], ["gate", END]],
+    layout: {
+      [START]: { x: 200, y: 40 },
+      gate: { x: 200, y: 150 },
+      [END]: { x: 200, y: 280 },
+    },
+  }),
+};
+
+// ─── GraphQL (REST/MERN → GraphQL) ───────────────────────────────────────────
+
+interface GraphqlRestWorld {
+  roundTrips: number;
+  bytes: string;
+  note: string;
+  prefer: string;
+}
+
+export const graphqlRestGym: SimDef<GraphqlRestWorld> = {
+  tryFirst: "Compare dashboard load: REST fan-out vs one GraphQL query. Toggle force GraphQL on upload.",
+  height: 340,
+  presets: [
+    { label: "User card (name + avatar)", input: { screen: "card" } },
+    { label: "Dashboard (user + 20 orders + items)", input: { screen: "dash" } },
+    { label: "File upload + simple CRUD", input: { screen: "upload" } },
+  ],
+  experiments: [
+    { id: "forceGql", label: "Force GraphQL everywhere", effect: "Overkill for upload/CRUD — caching and tooling get harder." },
+  ],
+  world: () => ({ roundTrips: 0, bytes: "", note: "", prefer: "" }),
+  worldTitle: "REST vs GraphQL",
+  renderWorld: (w) => (
+    <div>
+      <Kv k="prefer" v={<Pill tone="good">{w.prefer || "—"}</Pill>} />
+      <Kv k="round trips" v={<code>{String(w.roundTrips || "—")}</code>} />
+      <Kv k="payload" v={<code>{w.bytes || "—"}</code>} />
+      <Kv k="note" v={w.note || "—"} />
+    </div>
+  ),
+  build: (o: Opts): GraphSpec<GraphqlRestWorld> => ({
+    id: "graphqlRest",
+    recursionLimit: 4,
+    checkpointer: "memory",
+    channels: { screen: {} },
+    nodes: [
+      {
+        id: "compare", kind: "code", note: "fetch shape",
+        fn: (s, ctx) => {
+          const screen = String(s.screen);
+          if (screen === "upload" && !o.forceGql) {
+            ctx.world.prefer = "REST";
+            ctx.world.roundTrips = 1;
+            ctx.world.bytes = "multipart";
+            ctx.world.note = "Uploads + boring CRUD stay simpler on Express/FastAPI REST";
+            return { prefer: "REST" };
+          }
+          if (screen === "card" && !o.forceGql) {
+            ctx.world.prefer = "REST";
+            ctx.world.roundTrips = 1;
+            ctx.world.bytes = "small JSON";
+            ctx.world.note = "One resource — GraphQL adds schema tax with little win";
+            return { prefer: "REST" };
+          }
+          if (o.forceGql && screen === "upload") {
+            ctx.world.prefer = "GraphQL (forced)";
+            ctx.world.roundTrips = 1;
+            ctx.world.bytes = "awkward multipart + mutations";
+            ctx.world.note = "Forced GQL — possible but usually worse DX than REST";
+            return { prefer: "GraphQL" };
+          }
+          ctx.world.prefer = "GraphQL";
+          ctx.world.roundTrips = 1;
+          ctx.world.bytes = "exactly the fields the React screen needs";
+          ctx.world.note = "REST would be GET /users + /orders + /items (3–N trips, over-fetch)";
+          return { prefer: "GraphQL" };
+        },
+      },
+    ],
+    edges: [[START, "compare"], ["compare", END]],
+    layout: {
+      [START]: { x: 200, y: 40 },
+      compare: { x: 200, y: 150 },
+      [END]: { x: 200, y: 280 },
+    },
+  }),
+};
+
+interface GraphqlResolverWorld {
+  path: string[];
+  note: string;
+}
+
+export const graphqlResolverGym: SimDef<GraphqlResolverWorld> = {
+  tryFirst: "Resolve user { orders { total } }. See root vs field resolvers — Express controllers split per field.",
+  height: 340,
+  presets: [
+    { label: "user { name }", input: { query: "flat" } },
+    { label: "user { orders { total } }", input: { query: "nested" } },
+  ],
+  experiments: [
+    { id: "rootOnly", label: "Cram everything into root resolver", effect: "Like a fat Express controller — hard to cache and reuse." },
+  ],
+  world: () => ({ path: [], note: "" }),
+  worldTitle: "Resolver walk",
+  renderWorld: (w) => (
+    <div>
+      <Rows title="Resolve order" items={w.path} empty="—" />
+      <Kv k="note" v={w.note || "—"} />
+    </div>
+  ),
+  build: (o: Opts): GraphSpec<GraphqlResolverWorld> => ({
+    id: "graphqlResolver",
+    recursionLimit: 4,
+    checkpointer: "memory",
+    channels: { query: {} },
+    nodes: [
+      {
+        id: "walk", kind: "code", note: "field resolution",
+        fn: (s, ctx) => {
+          if (o.rootOnly) {
+            ctx.world.path = ["Query.user loads user+orders+items in one blob"];
+            ctx.world.note = "Works once; breaks when another field needs orders differently";
+            return { ok: true };
+          }
+          if (String(s.query) === "flat") {
+            ctx.world.path = ["Query.user(id)", "User.name (default scalar)"];
+            ctx.world.note = "Scalars often need no custom resolver — like returning a DTO field";
+          } else {
+            ctx.world.path = ["Query.user(id)", "User.orders → list Order", "Order.total (scalar)"];
+            ctx.world.note = "Each field ≈ a small Express handler; parent is the previous result";
+          }
+          return { ok: true };
+        },
+      },
+    ],
+    edges: [[START, "walk"], ["walk", END]],
+    layout: {
+      [START]: { x: 200, y: 40 },
+      walk: { x: 200, y: 150 },
+      [END]: { x: 200, y: 280 },
+    },
+  }),
+};
+
+interface GraphqlN1World {
+  queries: number;
+  pattern: string;
+  note: string;
+}
+
+export const graphqlN1Gym: SimDef<GraphqlN1World> = {
+  tryFirst: "Load 20 users’ orders. Toggle dataloader off — count the SQL/Mongo round trips.",
+  height: 340,
+  presets: [
+    { label: "20 users → orders", input: { n: 20 } },
+    { label: "3 users → orders", input: { n: 3 } },
+  ],
+  experiments: [
+    { id: "noLoader", label: "No DataLoader (per-field fetch)", effect: "Classic N+1 — same pain as await User.find + Order.find in a loop." },
+  ],
+  world: () => ({ queries: 0, pattern: "", note: "" }),
+  worldTitle: "N+1 vs batch",
+  renderWorld: (w) => (
+    <div>
+      <Kv k="DB round trips" v={<Pill tone={w.queries > 5 ? "bad" : "good"}>{String(w.queries || "—")}</Pill>} />
+      <Kv k="pattern" v={<code>{w.pattern || "—"}</code>} />
+      <Kv k="note" v={w.note || "—"} />
+    </div>
+  ),
+  build: (o: Opts): GraphSpec<GraphqlN1World> => ({
+    id: "graphqlN1",
+    recursionLimit: 4,
+    checkpointer: "memory",
+    channels: { n: {} },
+    nodes: [
+      {
+        id: "load", kind: "code", note: "orders for users",
+        fn: (s, ctx) => {
+          const n = Number(s.n) || 20;
+          if (o.noLoader) {
+            ctx.world.queries = 1 + n;
+            ctx.world.pattern = "1 users + N order lookups";
+            ctx.world.note = "Mongo populate can hide this; GraphQL field resolvers make N+1 obvious";
+            return { queries: ctx.world.queries };
+          }
+          ctx.world.queries = 2;
+          ctx.world.pattern = "1 users + 1 batched orders WHERE user_id IN (...)";
+          ctx.world.note = "DataLoader batches like a careful $in / JOIN — Express has the same footgun";
+          return { queries: 2 };
+        },
+      },
+    ],
+    edges: [[START, "load"], ["load", END]],
+    layout: {
+      [START]: { x: 200, y: 40 },
+      load: { x: 200, y: 150 },
+      [END]: { x: 200, y: 280 },
     },
   }),
 };

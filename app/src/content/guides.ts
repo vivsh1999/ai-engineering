@@ -39,7 +39,7 @@ Vision, documents, and realtime audio are table stakes. Media is **untrusted con
 
 ### Frameworks beyond one stack
 
-LangChain/LangGraph are one Build pair. Also know OpenAI Agents, Claude Agent SDK, Pydantic AI, Mastra, CrewAI, LlamaIndex — pick by job (typed Python, TS UI, multi-agent crew, RAG index). Datadog 2026: framework adoption nearly doubled; telemetry must keep up.
+LangChain/LangGraph are one Build pair. Also know **OpenAI’s runtime triad** (Responses / Agents SDK / Agents API), Claude Agent SDK, Pydantic AI, Mastra, CrewAI, LlamaIndex, and **Microsoft Agent Framework** (AutoGen’s successor — don’t greenfield AutoGen). Pick by job (typed Python, TS UI, multi-agent crew, RAG index). Datadog 2026: framework adoption nearly doubled; telemetry must keep up.
 
 ### Done when
 
@@ -65,7 +65,11 @@ Fine-tuning on production traces that include injections or wrong tool calls tea
 
 ### Done when
 
-You can walk a stakeholder through the gate, sketch a LoRA vs distill choice, and refuse fine-tuning as a substitute for allowlists or RAG.`,
+You can walk a stakeholder through the gate, sketch a LoRA vs distill choice, and refuse fine-tuning as a substitute for allowlists or RAG.
+
+### Case studies on this subject
+
+The decision-gate case, then production adaptations: **QLoRA BOL extraction** (schema + holdout beat a frontier API on $/doc) and **Bithumb stage LoRAs** (frozen harness, ~96% inference cut). Adaptation only after the gate.`,
 
   inference: `## Lesson map
 
@@ -90,6 +94,8 @@ Reasoning models, long context, and agents turned serving into a systems problem
 
 Multi-provider is normal (>70% of orgs use 3+ models). A gateway centralizes auth, failover, and policy — don't scatter raw SDKs. Semantic routers can keep one virtual model name while logging which backend answered.
 
+Prefer **exact / provider prompt cache** (stable prefixes). Gateway **semantic** caching is fine for idempotent FAQ traffic and **dangerous** for multi-turn tool loops (stale tool-call replay). Speculative decoding + continuous batching interact with P/D — read the vLLM anatomy notes before you promise SLAs.
+
 ### Done when
 
 You can name five cost levers, design a cheap→expensive cascade, explain when vLLM/llm-d enter, and split agent request classes.`,
@@ -100,6 +106,7 @@ You can name five cost levers, design a cheap→expensive cascade, explain when 
 2. \`fd-workflows\` — Anthropic workflow patterns (before agents)
 3. \`fd-2\` — Bare agent loop, then frameworks
 4. \`fd-a2a\` — A2A: peer agents across stacks (after you know MCP vs tools)
+5. \`fd-runtime\` — OpenAI runtimes: Responses vs Agents SDK vs Agents API
 
 ## Prerequisites (beginner)
 
@@ -123,6 +130,8 @@ Start with the smallest system that can do the job well under real constraints: 
 3. **Tool-calling agent** — the model chooses tools turn by turn until a stop condition.
 
 Prefer (1) or (2) until you can name the decision that *requires* a loop.
+
+When someone says “OpenAI Agents,” ask which surface: **Responses** (you own the loop), **Agents SDK** (app-owned runner with handoffs/guardrails), or **Agents API** (managed coding harness + sandboxes). Same least-agency rule as picking a bare loop vs LangGraph.
 
 ### Workflow patterns worth naming
 
@@ -158,9 +167,13 @@ while True:
 
 Then place features on a simple stack: **API / graph layer** → **durable runtime (threads)** → **harness (tools, middleware, HITL, evals)** → **observability (traces → datasets → gates)**. Shipping is not the end — observe production, refine, repeat.
 
+### Case studies on this subject
+
+Read them after the mapped lessons: Anthropic’s workflow-vs-agent patterns, where support/coding agents paid off, and **AppsFlyer’s A2A Agent Hub** (peer cards + tasks — not MCP-for-everything).
+
 ### Done when
 
-You can refuse an unnecessary agent with numbers, name the workflow patterns above, sketch the bare loop, and place a feature on the stack without leaving the hub.`,
+You can refuse an unnecessary agent with numbers, name the workflow patterns above, sketch the bare loop, place OpenAI’s runtime triad, and say when A2A beats stuffing a peer into MCP.`,
 
   langchain: `## Lesson map
 
@@ -186,6 +199,10 @@ You can refuse an unnecessary agent with numbers, name the workflow patterns abo
 3. Tests use a fake model: assert tool choice and structured fields without paying for tokens.
 4. Budgets beat hope — recursion and call limits stop runaway loops.
 5. Prefer fewer, non-overlapping tools. If removing a tool does not hurt task success, remove it.
+
+### Case studies on this subject
+
+Tool-interface engineering (absolute paths > prompt tweaks), plan-vs-execute failure metrics, and **Lumi’s supervisor split** when one createAgent toolbelt got too large.
 
 ### Done when
 
@@ -221,6 +238,10 @@ Agent runs are slow (seconds to hours), non-deterministic, and expensive to rest
 
 Compose expertise with subgraphs. A supervisor can route with an explicit goto. Cap rounds. Prefer **path assertions** (nodes visited, tools called) over judging the prose — a broken router can still sound polite.
 
+### Case studies on this subject
+
+Checkpointer ≠ store, durable HITL interrupts, and **Fastweb + Vodafone Super TOBi** (supervisor + use-case subgraphs at telco scale) after you finish \`lg-8\` / \`lg-9\`.
+
 ### Done when
 
 You can draw state, nodes, and edges; pause for a human; resume a thread; stream path events; and defend multi-agent vs a single graph with eval hooks.`,
@@ -252,6 +273,11 @@ Retrieval-augmented generation is a pipeline you own end to end: **chunk → ind
 - Build a small eval set with **expected chunk ids** before endless prompt tweaks.
 - Agentic RAG means bounded tools (\`rewrite\`, \`retrieve\`, \`grade\`) with caps and a clear refuse path — not open browsing forever.
 - On Postgres + vectors: measure **recall@k against exact search** before chasing latency; confirm \`EXPLAIN\` shows an index-friendly \`ORDER BY embedding <=> $1 LIMIT k\`.
+- Tenant or metadata filters change ANN recall. A filtered ANN query can return few or no hits even when the index is healthy. Measure recall under the real filter; the Backend **Postgres from Mongo** elective covers iterative scans (lesson \`pg-14\`) — take \`pg-1\`–\`pg-3\` first if SQL modeling is new.
+
+### Case studies on this subject
+
+Anthropic Contextual Retrieval, hybrid BM25+dense+rerank, then **Uber Genie agentic RAG** (~+27% acceptable / −60% bad advice) after \`rag-3\`.
 
 ### Done when
 
@@ -274,9 +300,17 @@ Start with **error analysis**, not dashboards. Sample realistic traces, open-cod
 4. Hold out a test slice so you are not overfitting the judge prompt.
 5. Run the harness on every meaningful change; CI catches regressions, production sampling feeds the next taxonomy pass.
 
+### Holdouts and judge calibration
+
+Split labeled traces into a **dev** set (you tune prompts and judges on it) and a **holdout** set you touch only before a release. If dev scores climb while holdout stays flat, you are overfitting the harness, not improving the product. Calibrate each LLM judge against a few dozen human labels first, and report its agreement rate. Refresh the holdout from recent production failures every cycle so it does not go stale.
+
 ### Trajectory checks beat vibe checks
 
 For agents, assert routes taken, tools called (valid name + params), human gates hit, and schema validity. Model-as-judge is optional and noisy — pin versions and prefer deterministic path checks when you can. Planning failures (invalid tool, bad args, false “complete”) deserve their own counters.
+
+### Process vs outcome vs macro
+
+Outcome-only scores miss “wrong tool, lucky answer.” Add **process/trajectory** checks, then **macro evals** that cluster failures across populations of traces (OpenAI agent-evals / macro-evals cookbooks). For reasoning models, score the path and the final answer — “thought hard” is not a pass.
 
 ### Done when
 
@@ -298,6 +332,12 @@ Anything the model sees — user text, search hits, tickets, tool results — ca
 
 Danger stacks when a system can **see private data**, **read untrusted content**, and **send data out**. Remove at least one leg wherever you can. A single over-powered connector can combine all three.
 
+### Rule of Two and the lethal trifecta
+
+Name the **lethal trifecta**: a system that can (A) read private data, (B) ingest untrusted content, and (C) change state or send data out. The **Rule of Two** says a single agent session should hold at most two of those three without a human check. If you need all three, add HITL on the outbound leg, drop a capability, or split the work into separate agents with narrower tools.
+
+Worked check: a support agent that reads customer tickets (B), looks up billing (A), and can email external addresses (C) fails the rule. Remove the email tool or gate every send behind approval.
+
 ### Defenses that belong in code
 
 - **Bind** tenant and user into tools at creation — the model never chooses \`tenantId\`.
@@ -306,6 +346,7 @@ Danger stacks when a system can **see private data**, **read untrusted content**
 - Gate what gets written into durable memory.
 - Treat tool descriptions and RAG chunks as untrusted input; sanitize model output before rendering or forwarding.
 - Scrub or refuse high-risk patterns; require a human on irreversible actions.
+- **Guardrail layers:** prefer durable stacks like **NeMo Guardrails** and **LlamaFirewall** for I/O and tool-call rails; use Promptfoo for OWASP agentic red-team. Treat Guardrails AI docs as fragile post-acquisition — don’t pin a curriculum on them alone.
 
 ### Done when
 
@@ -314,6 +355,7 @@ You can name the main agentic risks, stop an injection in the gym with allowlist
   context: `## Lesson map
 
 1. \`ops-3\` — Context engineering, memory & cost
+2. \`ops-4\` — Long-term memory: Mem0, Letta, Graphiti
 
 Best after LangGraph + Evals (guided day 15).
 
@@ -336,6 +378,16 @@ Also watch for poisoning (bad “facts” that stick), distraction (noise drowni
 
 2026 agent memory designs (e.g. Databricks **MemCurrent**, Letta/MemGPT-style OS paging) separate **pinned memory blocks**, **episodic** traces, and **derived** summaries with versioned writes — not one vector index for everything. Tool-mediated recall + offline consolidation beats stuffing the whole history into the window.
 
+Pick an architecture on purpose:
+
+| Need | Sensible default |
+| --- | --- |
+| Simple user facts / prefs | Mem0-style extraction + recall (still **benchmark** vs raw turn search) |
+| Long-lived agent that edits its own notes | Letta-style editable blocks |
+| Facts that supersede each other | Graphiti temporal graph + provenance |
+
+Independent LoCoMo-style runs often show full-context or raw turn search beating extractors — measure before you buy “universal memory.”
+
 ### Levers that work in practice
 
 - Compact older turns on purpose, knowing you drop detail.
@@ -346,16 +398,23 @@ Also watch for poisoning (bad “facts” that stick), distraction (noise drowni
 
 ### Done when
 
-You can feel rot in the gym, choose write/select/compress/isolate for a scenario, sketch block vs episodic memory, and name a token SLO you would defend in a design review.`,
+You can feel rot in the gym, choose write/select/compress/isolate for a scenario, match Mem0/Letta/Graphiti to a need, and name a token SLO you would defend in a design review.`,
 
   postgres: `## Lesson map
 
-1. \`pg-9\` — Reading EXPLAIN
-2. \`pg-10\` — Indexes (incl. GIN)
-3. \`pg-11\` — Pagination, joins, work_mem
-4. \`pg-12\` — MVCC, vacuum, locks
-5. \`pg-13\` — pg_stat_statements, pooling, partitioning
-6. \`pg-14\` — pgvector: HNSW, filters, iterative scans (read vector case studies after this)
+1. \`pg-1\` — Documents → tables (from Mongo)
+2. \`pg-2\` — Find / populate → SQL
+3. \`pg-3\` — Schema-less → constraints & migrations
+4. \`pg-9\` — Reading EXPLAIN
+5. \`pg-10\` — Indexes (incl. GIN)
+6. \`pg-11\` — Pagination, joins, work_mem
+7. \`pg-12\` — MVCC, vacuum, locks
+8. \`pg-13\` — pg_stat_statements, pooling, partitioning
+9. \`pg-14\` — pgvector: HNSW, filters, iterative scans (read vector case studies after this)
+
+## Coming from Mongo / MERN
+
+Start with modeling and SQL habits (\`pg-1\`–\`pg-3\`), then the tuning labs. Nested documents become tables + FKs (or honest JSONB). \`populate\` becomes JOIN. “Just add a field” becomes a migration with \`lock_timeout\`.
 
 ## The database is part of the agent runtime
 
@@ -368,8 +427,8 @@ Slow SQL shows up as a “flaky agent.” Treat Postgres as a first-class piece 
 ### Shapes to recognize
 
 - Sequential scan vs index vs bitmap — and when random I/O hurts.
-- Composite, partial, expression, and GIN indexes — pick from the **query shape**.
-- \`OFFSET\` vs **keyset** pagination for deep pages.
+- Composite, partial, expression, and GIN indexes — pick from the **query shape** (equality first, like Mongo compound indexes).
+- \`OFFSET\` / Mongo \`skip\` vs **keyset** pagination for deep pages.
 - MVCC dead tuples and long transactions → bloat; lock queues during migrations.
 - Partition pruning for time-series facts agents query often.
 
@@ -384,7 +443,8 @@ For \`pgvector\` / HNSW-style indexes:
 
 ### Done when
 
-You can explain a plan aloud, justify one index, convert OFFSET to keyset, and say how you’d prove vector recall before shipping.`,
+You can redraw a Mongo order as tables, translate find/populate to SQL, explain a plan aloud, justify one index, convert OFFSET to keyset, and say how you’d prove vector recall before shipping.`,
+
 
   mcp: `## Lesson map
 
@@ -417,6 +477,7 @@ A shared protocol reduces one-off integrations. It does **not** replace authoriz
 - Prefer **vendoring** tool definitions into your repo when you need reviewable schemas; still treat runtime responses as untrusted.
 - Watch for one server that combines private data access, untrusted inputs (issues, tickets), and an exfil path (PRs, writes, HTTP) — that is the lethal combination in one box.
 - Give each server the least privilege it needs (read-only when possible).
+- **Tool poisoning:** a malicious or compromised server can hide instructions in a tool description, parameter name, or return value. Pin tool descriptions and schemas by digest, diff them on every connect, and refuse a changed description until someone reviews it. Treat any text a tool returns as data, never as policy.
 
 ### Done when
 
@@ -455,6 +516,7 @@ You can pick realtime vs cascaded for a concrete constraint and name one voice-s
 1. \`deploy-1\` — Deploy readiness: runtimes & gates
 2. \`deploy-2\` — OTel GenAI conventions & portable traces
 3. \`cu-1\` — Computer use: drivers, sandbox, approvals
+4. \`cu-2\` — Browser agents: Stagehand, browser-use, Playwright
 
 Prereq hint: Evals & CI (\`ops-1\`) before relying on eval-gate ship checks.
 
@@ -468,21 +530,62 @@ Pushing a container is not the same as being production-ready. Before you call i
 - Human gates on irreversible tools; secrets kept out of prompts and logs.
 - A deliberate runtime choice (managed agent host, edge workers, serverless route, cloud agent service) that still honors the same safety invariants.
 - **Portable telemetry** — OpenTelemetry GenAI semantic conventions so multi-provider \`$\`/latency/tool spans share one schema (pin versions).
-- **Computer-use harness** — sandboxed driver + approvals; never raw host Playwright for the model.
+- **Computer-use / browser harness** — sandboxed driver + approvals; hybrid Playwright for stable steps; never raw host Chrome for the model.
+- **Code sandboxes** — E2B/Daytona (or Agents API sandboxes) when the model writes code to run.
+- **Durable execution** — Temporal/Inngest when runs outlive a single process beyond LangGraph checkpoints.
 
 ### After ship
 
 The real loop is **ship → observe → refine**. Traces feed light online checks and alerts on the failure buckets you already named. Deploy without observe is hope.
 
+### Case studies on this subject
+
+CI eval gates, durable runtimes, **OTel-portable traces** (pair with \`deploy-2\` gym), and hybrid browser agents for legacy portals.
+
 ### Done when
 
-You can fail a ship in the gym by removing the checkpointer or eval gate, list GenAI span fields you’d require, and describe a safe computer-use policy.`,
+You can fail a ship in the gym by removing the checkpointer or eval gate, flip portable OTel off in the GenAI gym, list required span fields, describe a safe computer-use/browser policy, and name when you’d add Temporal or a code sandbox.`,
+
+  fastapi: `## Lesson map
+
+1. \`fa-1\` — FastAPI vs Express mental model
+2. \`fa-2\` — Path ops & Depends
+3. \`fa-3\` — Pydantic models
+4. \`fa-4\` — Async routes & blocking pitfalls
+5. \`fa-5\` — JWT auth & Security deps
+6. \`fa-6\` — OpenAPI + Postgres hookup
+
+## Coming from Express / MERN
+
+Routes and status codes feel familiar. Lean on **Pydantic** (Zod/Joi cousin), **Depends** (typed middleware injection), and free **OpenAPI**. Stay on Express when the org is Node-only and validation/docs are already solid.
+
+Suggested order with siblings: Postgres modeling → FastAPI → GraphQL (optional).
+
+### Done when
+
+You can map Express habits to FastAPI, fail closed on auth/validation in the gyms, and list a port checklist that includes pools and migrations.`,
+
+  graphql: `## Lesson map
+
+1. \`gql-1\` — Why GraphQL (vs REST)
+2. \`gql-2\` — Schema & types
+3. \`gql-3\` — Resolvers as controllers
+4. \`gql-4\` — N+1 & DataLoader
+5. \`gql-5\` — FastAPI + Strawberry (or Apollo)
+
+## Coming from REST / MERN
+
+Use GraphQL when clients need varied shapes and REST fan-out hurts. Keep REST for boring CRUD and uploads. Nested resolvers make **N+1** obvious — same footgun as find-in-a-loop / careless populate.
+
+### Done when
+
+You can choose REST vs GraphQL for a screen, walk a resolver chain, batch with DataLoader, and mount a schema beside FastAPI or Apollo without abandoning REST.`,
 
   typescript: `## Lesson map
 
 1. \`ts-1\` — TypeScript surfaces: AI SDK, LangGraph.js, Agents JS
 
-Prereq hint: finish LangChain/LangGraph Python path first so TS is transfer.
+Prereq hint: finish LangChain/LangGraph Python path first so TS is transfer. If you already know **Express + React**, treat AI SDK as the streaming UI layer you already almost understand — still pick LangGraph.js when you need durable HITL.
 
 ## Pick the TypeScript surface by job
 
@@ -494,9 +597,16 @@ Prereq hint: finish LangChain/LangGraph Python path first so TS is transfer.
 
 The SDK does not erase production rules: you still own authorization, budgets, evals, and human gates. Prefer **binding** tenant scope into tools when you construct them. If you pull tools from MCP, consider locking schemas and descriptions in source control so upstream description drift cannot rewrite your prompt without a PR.
 
+### Typed contracts and loop control
+
+- **Loop control:** the AI SDK's \`stopWhen\` (or an equivalent step cap) bounds the tool loop. Set it explicitly. An unbounded loop is a cost and safety bug.
+- **Structured output:** validate model output with a schema before it touches state, and keep the schema in the same file as the tool that consumes it.
+- **Zod contracts:** define tool inputs and outputs as Zod schemas so the model's arguments are parsed, not trusted. Reject extra or unknown fields, and never accept a tenant or user id from the model.
+- **AI SDK 7:** Node ≥22, ESM-only, prefer \`instructions\`, wire \`@ai-sdk/otel\` for portable traces; Cloudflare Agents use \`createAI\` providers.
+
 ### Done when
 
-You can recommend a TypeScript surface for UI vs durable HITL vs a simple tool loop, and name what you would still build yourself.`,
+You can recommend a TypeScript surface for UI vs durable HITL vs a simple tool loop, name AI SDK 7 constraints, and say what you would still build yourself.`
 };
 
 export function guideFor(track: Track): string | undefined {

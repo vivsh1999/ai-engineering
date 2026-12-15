@@ -89,6 +89,33 @@ export const CASE_STUDIES: CaseStudy[] = [
       { label: "Anthropic — Building effective agents (Appendix 1)", href: "https://www.anthropic.com/research/building-effective-agents" },
     ],
   },
+  {
+    id: "cs-found-a2a-appsflyer",
+    subject: "foundations",
+    title: "A2A as the membership test for peer agents",
+    org: "AppsFlyer Agent Hub (+ Linux Foundation A2A)",
+    problem:
+      "Every team built its own agent runtime, permissions, and UI. Capabilities could not be shared; nobody could answer “which agents do we even have?” — and stuffing another agent’s HTTP API into MCP tools lost task lifecycle and authz.",
+    approach:
+      "AppsFlyer centralized deploy/runtime/governance in an Agent Hub. Agents join by exposing an **A2A** server and registering an **Agent Card**; peers exchange **tasks** and artifacts only over A2A (no side channels). Governance rides as a required extension on every task; remote agents on LangGraph/CrewAI/homegrown stacks join the same way.",
+    outcome:
+      "They report **~30,000** agents running daily across **1,300** accounts, with onboarding dropping from ~4 weeks of silo deploy work to days of card registration. Linux Foundation notes A2A enterprise production use across supply chain, financial services, insurance, and IT ops within its first year.",
+    takeaway:
+      "Use MCP for tools/data; use A2A when the other party is a peer agent with its own loop. Protocol membership beats bespoke glue.",
+    afterLessons: ["fd-a2a", "fd-1"],
+    mermaid: `flowchart LR
+  Card[Agent Card] --> Hub[Agent Hub]
+  Hub --> T[A2A task]
+  T --> Peer[Peer agent loop]
+  Peer --> Art[Artifact / status]
+  Art --> Hub
+  Note[MCP tools stay vertical] -.-> Hub`,
+    sources: [
+      { label: "AppsFlyer — Governed multi-agent platform on Google Cloud", href: "https://discuss.google.dev/t/scaling-agentic-ai-on-google-cloud-how-appsflyer-built-a-governed-multi-agent-platform/393593/1" },
+      { label: "Linux Foundation — A2A first-year production use", href: "https://www.linuxfoundation.org/press/a2a-protocol-surpasses-150-organizations-lands-in-major-cloud-platforms-and-sees-enterprise-production-use-in-first-year" },
+      { label: "Box AI + A2A Enhanced Extract", href: "https://cloud.google.com/blog/topics/customers/box-ai-agents-with-googles-agent-2-agent-protocol" },
+    ],
+  },
 
   /* ─── LangChain ─── */
   {
@@ -140,6 +167,35 @@ export const CASE_STUDIES: CaseStudy[] = [
     sources: [
       { label: "Chip Huyen — Agents", href: "https://huyenchip.com/2025/01/07/agents.html" },
       { label: "LangChain create_agent overview", href: "https://docs.langchain.com/oss/python/langchain/overview" },
+    ],
+  },
+  {
+    id: "cs-lc-lumi-tools",
+    subject: "langchain",
+    title: "One agent, too many tools: Lumi’s specialist split",
+    org: "Tiendanube / Nuvemshop (Lumi)",
+    problem:
+      "A single LangChain-style agent with a ballooning tool list and prompt lost precision picking the right tool for catalog, analytics, and store-config jobs across **180k+** merchants.",
+    approach:
+      "They moved to a **supervisor + specialists** graph: each specialist keeps a focused toolbelt and prompt; optional specialists attach dynamically from feature flags so the supervisor never sees tools that aren’t in the graph. For many specialists they **forward** the specialist’s last message instead of re-phrasing (latency + fidelity).",
+    outcome:
+      "Smaller context, safer flag rollouts, separate evals for routing vs specialist quality, and fewer “hallucinated tool” failures when a capability isn’t attached.",
+    takeaway:
+      "When createAgent’s tool list grows, split by domain before you keep stuffing the system prompt — same lesson as middleware and fake-model tests in this hub.",
+    afterLessons: ["lc-1", "lc-3"],
+    mermaid: `flowchart TD
+  U[Merchant] --> S[Supervisor]
+  S --> C[Catalog specialist]
+  S --> A[Analytics specialist]
+  S --> X[Config specialist]
+  C --> F{User-ready?}
+  A --> F
+  X --> F
+  F -->|yes| Fwd[Forward verbatim]
+  F -->|no| S`,
+    sources: [
+      { label: "Tiendanube — Lumi LangChain architecture", href: "https://tadeodonegana.com/posts/langchain-lumi-ecommerce-copilot/" },
+      { label: "LangChain multi-agent benchmarking", href: "https://blog.langchain.com/benchmarking-multi-agent-architectures/" },
     ],
   },
 
@@ -200,6 +256,35 @@ export const CASE_STUDIES: CaseStudy[] = [
       { label: "LangGraph persistence", href: "https://docs.langchain.com/oss/python/langgraph/persistence" },
     ],
   },
+  {
+    id: "cs-lg-vodafone-supervisor",
+    subject: "langgraph",
+    title: "Supervisor + use-case graphs at telco scale",
+    org: "Fastweb + Vodafone (Super TOBi)",
+    problem:
+      "A classic chatbot could not own complex multi-step customer journeys (billing, roaming, offers) across app and voice without losing guardrails or dumping every API into one prompt.",
+    approach:
+      "Two LangGraph layers: a **Supervisor** applies guardrails, clarifies, and routes; **Use Case** subgraphs own narrow API subsets and LLM-compiler-style multi-step plans, emitting structured **action tags** for transactional flows. LangSmith traces and evals sit on the loop.",
+    outcome:
+      "Serving nearly **9.5M** customers: ~**90%** correctness, ~**82%** resolution, CES **5.2/7** — fewer operator transfers on cost control, offers, roaming, sales, and billing.",
+    takeaway:
+      "Subgraphs + an explicit supervisor stop/route policy beat one mega-agent. Mirror what you practiced in \`lg-8\` / \`lg-9\`.",
+    afterLessons: ["lg-8", "lg-9"],
+    mermaid: `flowchart TD
+  U[Customer] --> Sup[Supervisor graph]
+  Sup -->|guardrails / clarify| Sup
+  Sup --> UC1[Billing use-case]
+  Sup --> UC2[Roaming use-case]
+  Sup --> UC3[Offers use-case]
+  UC1 --> Act[Action tags / APIs]
+  UC2 --> Act
+  UC3 --> Act
+  Act --> Reply[Response / handoff]`,
+    sources: [
+      { label: "LangChain — Fastweb + Vodafone Super TOBi", href: "https://www.langchain.com/blog/customers-vodafone-italy" },
+      { label: "Build.inc — hierarchical LangGraph CRE agents", href: "https://www.langchain.com/blog/how-build-inc-used-langgraph-to-launch-a-multi-agent-architecture-for-automating-critical-cre-workflows-for-data-center-development" },
+    ],
+  },
 
   /* ─── RAG ─── */
   {
@@ -257,6 +342,34 @@ export const CASE_STUDIES: CaseStudy[] = [
     sources: [
       { label: "Turion — Hybrid search in production", href: "https://turion.ai/blog/hybrid-search-production-bm25-dense-retrieval/" },
       { label: "Azure — RAG information retrieval", href: "https://learn.microsoft.com/en-us/azure/architecture/ai-ml/guide/rag/rag-information-retrieval" },
+    ],
+  },
+  {
+    id: "cs-rag-uber-agentic",
+    subject: "rag",
+    title: "Uber Genie: agentic RAG beat one-shot retrieval",
+    org: "Uber (Genie on-call copilot)",
+    problem:
+      "SME-curated golden queries against 40+ security/privacy PDFs showed traditional retrieve-then-generate was incomplete or wrong — not ready for broad Slack rollout.",
+    approach:
+      "They added **pre-retrieval agents** (query optimizer + source identifier over doc titles/summaries/FAQs), **hybrid** dense + BM25 retrieval, then **post-processing** agents before answer generation — still retrieval-shaped tools, not open-web browse.",
+    outcome:
+      "Acceptable answers rose by a relative **~27%**; incorrect advice fell by a relative **~60%** on the golden set before wider channel deploy.",
+    takeaway:
+      "Escalate to agentic RAG only after measuring one-shot failure modes; bound rewrite/retrieve/grade loops and keep citations — same bar as \`rag-3\`.",
+    afterLessons: ["rag-2", "rag-3"],
+    mermaid: `flowchart LR
+  Q[Query] --> Opt[Query optimizer]
+  Opt --> Src[Source identifier]
+  Src --> D[Dense]
+  Src --> B[BM25]
+  D --> U[Union chunks]
+  B --> U
+  U --> Post[Post-process agents]
+  Post --> A[Answer + citations]`,
+    sources: [
+      { label: "Uber — Enhanced Agentic-RAG (Genie)", href: "https://www.uber.com/us/en/blog/enhanced-agentic-rag/" },
+      { label: "LangGraph agentic RAG tutorial", href: "https://langchain-ai.github.io/langgraph/tutorials/rag/langgraph_agentic_rag/" },
     ],
   },
 
@@ -426,10 +539,87 @@ export const CASE_STUDIES: CaseStudy[] = [
     ],
   },
 
+  /* ─── FastAPI ─── */
+  {
+    id: "cs-fa-tiangolo-patterns",
+    subject: "fastapi",
+    title: "Typed APIs and automatic OpenAPI as the default path",
+    org: "FastAPI / Starlette ecosystem (documented patterns)",
+    problem:
+      "Teams coming from Express often hand-maintain Swagger and validate bodies inconsistently, so agents and humans disagree on the contract.",
+    approach:
+      "Declare path operations with Pydantic models so OpenAPI (`/docs`) stays generated from the same types the runtime enforces. Use Depends for auth and DB sessions instead of ambient `req` mutation.",
+    outcome:
+      "Contract drift drops: clients, humans, and LLM tool stubs can read one schema. Validation failures surface as 422s before handler logic runs.",
+    takeaway:
+      "Port Express routes by carrying types first — OpenAPI is a byproduct, not a separate project.",
+    afterLessons: ["fa-1", "fa-3", "fa-6"],
+    mermaid: `flowchart LR
+  Express[Express + Zod] --> Models[Pydantic models]
+  Models --> Routes[FastAPI path ops]
+  Routes --> Docs["/docs OpenAPI"]
+  Routes --> Deps[Depends auth/DB]`,
+    sources: [
+      { label: "FastAPI — First steps", href: "https://fastapi.tiangolo.com/tutorial/first-steps/" },
+      { label: "FastAPI — Body / models", href: "https://fastapi.tiangolo.com/tutorial/body/" },
+    ],
+  },
+
+  /* ─── GraphQL ─── */
+  {
+    id: "cs-gql-n1-dataloader",
+    subject: "graphql",
+    title: "Solving GraphQL N+1 with batched loaders",
+    org: "Apollo / GraphQL community (DataLoader pattern)",
+    problem:
+      "Nested field resolvers that hit the database per parent turn one client query into 1+N round trips — the same cost MERN apps hit with find-in-a-loop.",
+    approach:
+      "Introduce per-request DataLoader (or SQL `IN` / join) so `users { orders }` batches order fetches. Keep authz filters inside the batch query.",
+    outcome:
+      "Trip counts collapse from O(N) to a handful of queries while the GraphQL schema stays nested for the UI.",
+    takeaway:
+      "One GraphQL request ≠ one cheap database query — measure and batch.",
+    afterLessons: ["gql-1", "gql-4"],
+    mermaid: `flowchart TD
+  Q[users orders query] --> R[User.orders resolver]
+  R --> N1[N queries without loader]
+  R --> DL[DataLoader batch]
+  DL --> SQL["WHERE user_id IN (...)"]`,
+    sources: [
+      { label: "GraphQL DataLoader", href: "https://github.com/graphql/dataloader" },
+      { label: "Apollo — N+1 problem", href: "https://www.apollographql.com/blog/graphql/performance/solving-the-n-1-problem/" },
+    ],
+  },
+
   /* ─── Postgres ─── */
+  {
+    id: "cs-pg-mongo-migrate",
+    subject: "postgres",
+    title: "From nested documents to tables without a big-bang cutover",
+    org: "Common SaaS migration pattern (expand/contract)",
+    problem:
+      "A MERN app embeds line items in Mongo orders; reporting and agents need reliable joins and constraints without an overnight rewrite.",
+    approach:
+      "Expand: add relational tables beside the document store, dual-write or backfill in batches, add FKs/CHECKs once data is clean. Contract: move readers, then remove the nested source of truth.",
+    outcome:
+      "Agents and BI get SQL constraints; the API migrates screen-by-screen instead of a risky flag day.",
+    takeaway:
+      "Schema flexibility in Mongo becomes an explicit migration plan in Postgres — constraints are the shared validation layer.",
+    afterLessons: ["pg-1", "pg-2", "pg-3"],
+    mermaid: `flowchart LR
+  Doc[Mongo nested order] --> Tables[orders + order_lines]
+  Tables --> Dual[Dual write / backfill]
+  Dual --> Const[FKs + CHECK]
+  Const --> Cut[Cut readers over]`,
+    sources: [
+      { label: "PostgreSQL — Constraints", href: "https://www.postgresql.org/docs/current/ddl-constraints.html" },
+      { label: "PostgreSQL — ALTER TABLE", href: "https://www.postgresql.org/docs/current/sql-altertable.html" },
+    ],
+  },
   {
     id: "cs-pg-hnsw",
     subject: "postgres",
+
     title: "Supabase: HNSW beat IVFFlat by 3–6× QPS",
     org: "Supabase",
     problem:
@@ -680,7 +870,7 @@ export const CASE_STUDIES: CaseStudy[] = [
       "2026 OSS comparisons (Langfuse / Phoenix / OpenLLMetry) treat portable telemetry as the production baseline so evals and monitors can swap backends.",
     takeaway:
       "Emit OTel first; choose the UI second.",
-    afterLessons: ["deploy-1"],
+    afterLessons: ["deploy-1", "deploy-2"],
     mermaid: `flowchart LR
   App[Agent / app] -->|"OTLP"| Collector[OTel collector]
   Collector --> LF[Langfuse]
@@ -857,6 +1047,59 @@ export const CASE_STUDIES: CaseStudy[] = [
     ],
   },
   {
+    id: "cs-adapt-bol-lora",
+    subject: "adaptation",
+    title: "QLoRA 8B beat Sonnet on BOL extraction",
+    org: "Freight logistics extraction (Shrikar Archak write-up)",
+    problem:
+      "OCR + frontier LLM extracted 18 Bill-of-Lading fields at ~$0.018–0.03/doc and multi-second latency; schema compliance ~92–96% forced a review queue at ~12k docs/day.",
+    approach:
+      "After the product shape was clear (fixed schema, high volume), they **QLoRA**-tuned Llama 3.1 8B on layout-augmented synthetic pairs (~1.8k), served on **vLLM**, and kept a frozen adversarial holdout. Layout diversity in training fixed an early brittle collapse.",
+    outcome:
+      "On the same test set: **99.6%** field accuracy vs ~92% Claude Sonnet 4.5, p50 **~89 ms** vs ~4 s, ~**$0.001**/doc — order-of-magnitude cheaper with a holdout gate.",
+    takeaway:
+      "Adaptation paid off for structured extraction at volume — after schema + evals were frozen, not instead of them. Still HITL on confident hallucinations.",
+    afterLessons: ["adapt-1"],
+    mermaid: `flowchart TD
+  Gate{Prompt / schema / RAG enough?}
+  Gate -->|no, fixed JSON at volume| Data[Synthetic + layout-aug pairs]
+  Data --> QLoRA[QLoRA 8B]
+  QLoRA --> Serve[vLLM continuous batch]
+  Serve --> Eval[Frozen field-accuracy holdout]
+  Eval --> Ship[Ship + flag hallucinations]`,
+    sources: [
+      { label: "Beating Claude Sonnet at BOL extraction with a fine-tuned 8B", href: "https://shrikar.com/case-studies/bol-extraction-llama-8b" },
+      { label: "Unsloth docs", href: "https://docs.unsloth.ai/" },
+      { label: "vLLM docs", href: "https://docs.vllm.ai/" },
+    ],
+  },
+  {
+    id: "cs-adapt-bithumb-lora",
+    subject: "adaptation",
+    title: "Stage LoRAs cut a research bill ~96%",
+    org: "Surf / Bithumb AI",
+    problem:
+      "A regulated Korean market-research agent on a frontier comparator projected **~$1.56M**/yr inference while quality gates (canonical QA, Korean hard gate, semantic scores) had to stay release-blocking.",
+    approach:
+      "They treated eval as the control plane, then post-trained **Qwen3.8-27B** with SFT + on-policy DPO and shipped **four stage-specific LoRA adapters** for report/narrative surfaces — evidence and schema checks stayed outside the weights.",
+    outcome:
+      "Modeled 30-day tokens fell from ~14.8B to ~4.8B; annualized inference ~**$55k** vs ~$1.56M while release harness scores stayed comparable on the frozen panel.",
+    takeaway:
+      "Distill/adapt per stage with a frozen scoreboard — don’t fine-tune away grounding or policy checks.",
+    afterLessons: ["adapt-1", "inf-1"],
+    mermaid: `flowchart LR
+  Frontier[Frontier teacher / comparator] --> SFT[SFT + DPO student]
+  SFT --> L1[LoRA: report]
+  SFT --> L2[LoRA: narrative]
+  L1 --> Gate[Frozen release harness]
+  L2 --> Gate
+  Gate --> Serve[Hosted adapters]`,
+    sources: [
+      { label: "Surf — Bithumb AI inference cost cut", href: "https://asksurf.ai/blog/en/how-we-cut-bithumb-ai-s-inference-bill-from-1-56-m-to-55k-a-year" },
+      { label: "HF PEFT", href: "https://huggingface.co/docs/peft/index" },
+    ],
+  },
+  {
     id: "cs-inf-year",
     subject: "inference",
     title: "Year of inference: engines + cache",
@@ -978,6 +1221,60 @@ export const CASE_STUDIES: CaseStudy[] = [
   Write --> Offline[Offline consolidate]`,
     sources: [
       { label: "Databricks — MemCurrent", href: "https://www.databricks.com/blog/memcurrent-designing-persistent-memory-production-agents" },
+    ],
+  },
+  {
+    id: "cs-ctx-memory-pick",
+    subject: "context",
+    title: "Don’t buy memory before you measure",
+    org: "Independent LoCoMo-style benches (2026)",
+    problem:
+      "Teams adopt Mem0/Letta/Graphiti from vendor scorecards, then find full-context or raw turn search beats the product on their own traces.",
+    approach:
+      "Treat memory as an architecture choice: extracted facts vs editable blocks vs temporal graphs. Run a holdout protocol against full-context and turn-search baselines before committing infra.",
+    outcome:
+      "Fewer “universal memory” purchases; clearer write gates; honest tradeoffs on tokens vs accuracy.",
+    takeaway:
+      "Memory products are hypotheses — your traces are the experiment.",
+    afterLessons: ["ops-3", "ops-4"],
+    mermaid: `flowchart LR
+  Need[Product need] --> Pick{Architecture}
+  Pick -->|prefs| Mem0[Extracted facts]
+  Pick -->|self-notes| Letta[Editable blocks]
+  Pick -->|supersession| Graph[Temporal graph]
+  Pick --> Bench[Holdout vs full-context / turn search]`,
+    sources: [
+      { label: "narva-memory-bench", href: "https://github.com/Hagraeso/narva-memory-bench" },
+      { label: "Mem0 vs Graphiti vs Letta", href: "https://menuagentic.com/blogs/mem0-vs-graphiti-vs-letta-vs-cognee/" },
+    ],
+  },
+  {
+    id: "cs-deploy-browser-hybrid",
+    subject: "deploy",
+    title: "Legacy portals need hybrid browser agents",
+    org: "FDE / enterprise automation pattern (2026)",
+    problem:
+      "Pure screenshot computer-use on a stable vendor login is slow and flaky; unbounded browser-use on a host laptop is a security incident.",
+    approach:
+      "Script deterministic auth and forms with Playwright; use Stagehand or browser-use for ambiguous steps; sandbox the browser; quarantine page text; HITL on destructive clicks.",
+    outcome:
+      "Higher completion on known flows; smaller injection blast radius; audit trail of scripted vs AI steps.",
+    takeaway:
+      "Browser agents are a harness problem — stack choice follows stability and trust boundaries.",
+    afterLessons: ["cu-1", "cu-2"],
+    mermaid: `flowchart TD
+  Task[Portal task] --> Stable{Stable selectors?}
+  Stable -->|yes| Script[Playwright script]
+  Stable -->|no| AI[Stagehand / browser-use]
+  Script --> Sandbox[Sandboxed browser]
+  AI --> Sandbox
+  Sandbox --> HITL{Destructive?}
+  HITL -->|yes| Human[Approve]
+  HITL -->|no| Done[Continue]`,
+    sources: [
+      { label: "browser-use", href: "https://docs.browser-use.com/open-source/introduction" },
+      { label: "Stagehand", href: "https://docs.stagehand.dev/v4/first-steps/introduction" },
+      { label: "FDE Curriculum", href: "https://fde.namanpandey.me/" },
     ],
   },
 ];

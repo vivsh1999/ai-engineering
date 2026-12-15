@@ -10,10 +10,208 @@ const PGDOCS = "https://www.postgresql.org/docs/current";
 
 export const PG_LESSONS: Lesson[] = [
   {
-    id: "pg-9", track: "postgres", day: 16, minutes: 110,
+    id: "pg-1", track: "postgres", day: 0, minutes: 50,
+    title: "Documents → tables (from Mongo)",
+    scenario: "Your MERN app stores orders as nested Mongo documents. Finance wants reliable joins and constraints in Postgres.",
+    intro: `Coming from **MongoDB / Mongoose**, the hard shift is modeling:
+
+| Mongo habit | Postgres |
+| --- | --- |
+| One fat document with nested arrays | Tables + foreign keys (or JSONB when you truly need flexible shape) |
+| \`userId\` as a loose field | \`REFERENCES users(id)\` |
+| Embed address on every order | \`addresses\` table or typed columns — pick consistency |
+| “We’ll validate in the app” | Constraints enforce it for every client (API, agent, BI) |
+
+**Normalize** when you query/update pieces independently (line items, payments). **Keep JSONB** for sparse metadata you filter with GIN — not as a dump of the whole domain.
+
+Agents and LangGraph checkpoints often land in Postgres too: treat the database as part of the runtime, not an afterthought.`,
+    goals: [
+      "Redraw a nested order document as tables + FKs",
+      "Say when JSONB is honest vs lazy",
+      "Name constraints as shared validation across API and agents",
+    ],
+    pitfalls: [
+      "1:1 copying every Mongo collection as one JSONB blob",
+      "No primary keys / natural keys for idempotent agent writes",
+      "Assuming Mongoose required paths equal DB constraints",
+    ],
+    code: [
+      {
+        label: "mongo_doc.json",
+        lang: "ts",
+        code: `{
+  "_id": "o1",
+  "tenantId": 42,
+  "email": "a@b.com",
+  "lines": [{ "sku": "X", "qty": 2, "price": 10 }],
+  "meta": { "channel": "partner" }
+}
+`,
+      },
+      {
+        label: "schema.sql",
+        lang: "sql",
+        code: `CREATE TABLE orders (
+  id          text PRIMARY KEY,
+  tenant_id   int NOT NULL,
+  email       text NOT NULL,
+  meta        jsonb NOT NULL DEFAULT '{}'
+);
+CREATE TABLE order_lines (
+  id        bigserial PRIMARY KEY,
+  order_id  text NOT NULL REFERENCES orders(id),
+  sku       text NOT NULL,
+  qty       int NOT NULL CHECK (qty > 0),
+  price     numeric NOT NULL
+);
+`,
+      },
+    ],
+    quiz: [
+      { q: "Nested line items you update independently fit…", options: ["One Mongo-shaped JSONB only", "A child table with FK", "CSS variables", "Arena Elo"], answer: 1, why: "Normalize independent lifecycle." },
+      { q: "Best use of JSONB here?", options: ["The entire order always", "Sparse meta you filter with GIN", "Replace primary keys", "Disable constraints"], answer: 1, why: "Flexible edge, not the whole model." },
+      { q: "App-only validation vs DB constraints…", options: ["Equivalent", "Agents/BI can bypass the app — constraints still hold", "Postgres ignores CHECK", "Only Mongo needs rules"], answer: 1, why: "Multiple writers." },
+    ],
+    practice: [
+      "Take one Mongoose schema you know and list tables + FKs.",
+      "Mark two fields that should stay JSONB meta.",
+      "Write the primary key you’d use for idempotent invoice inserts.",
+    ],
+    interview: [
+      { q: "How do you move a nested Mongo order into Postgres?", a: "I split independent parts into tables with foreign keys, keep sparse metadata in JSONB, and put real constraints in the database so every client — API, agent, or BI — sees the same rules." },
+    ],
+    resources: [
+      { label: "Table basics", href: `${PGDOCS}/ddl-basics.html` },
+      { label: "JSONB", href: `${PGDOCS}/datatype-json.html` },
+    ],
+  },
+  {
+    id: "pg-2", track: "postgres", day: 0, minutes: 50,
+    title: "Find / populate → SQL",
+    scenario: "You know \`Order.find({ tenantId }).populate('user')\`. You need the same read in SQL without guessing JOIN syntax.",
+    intro: `Map the queries you already write:
+
+| Mongo / Mongoose | SQL |
+| --- | --- |
+| \`find({ tenantId: 42 })\` | \`WHERE tenant_id = 42\` |
+| \`populate('user')\` | \`JOIN users ON users.id = orders.user_id\` |
+| \`aggregate\` + \`$group\` | \`GROUP BY\` + aggregates |
+| \`sort({ createdAt: -1 }).limit(20)\` | \`ORDER BY created_at DESC LIMIT 20\` |
+| \`skip(40).limit(20)\` | \`OFFSET\` (prefer **keyset** later — same deep-page pain as big skips) |
+
+\`populate\` hides a second query or a join strategy; SQL makes you choose. Start with explicit JOINs and read the plan in later lessons.`,
+    goals: [
+      "Translate find/populate/sort into SELECT/JOIN/ORDER BY",
+      "Relate aggregation pipelines to GROUP BY",
+      "Flag OFFSET/skip as a shared deep-pagination smell",
+    ],
+    pitfalls: [
+      "SELECT * in hot paths",
+      "JOIN without thinking about row multiplication",
+      "Assuming populate was “free”",
+    ],
+    code: [
+      {
+        label: "mongo.js",
+        lang: "ts",
+        code: `// Mongoose-shaped sketch
+await Order.find({ tenantId: 42 })
+  .sort({ createdAt: -1 })
+  .limit(20)
+  .populate("user");
+`,
+      },
+      {
+        label: "query.sql",
+        lang: "sql",
+        code: `SELECT o.id, o.created_at, u.email
+FROM orders o
+JOIN users u ON u.id = o.user_id
+WHERE o.tenant_id = 42
+ORDER BY o.created_at DESC, o.id DESC
+LIMIT 20;
+`,
+      },
+    ],
+    quiz: [
+      { q: "populate('user') is closest to…", options: ["VACUUM", "JOIN users …", "CREATE INDEX only", "GraphQL SDL"], answer: 1, why: "Bring related rows." },
+      { q: "Large skip/OFFSET is…", options: ["Always O(1)", "Often scans/discards skipped rows — both Mongo and SQL", "Required for keyset", "Only a CSS issue"], answer: 1, why: "Same deep-page problem." },
+      { q: "$group by status maps to…", options: ["GROUP BY status", "DROP TABLE", "Bearer JWT", "HNSW"], answer: 0, why: "Aggregates." },
+    ],
+    practice: [
+      "Rewrite one real Mongoose find+populate as SQL.",
+      "Write a GROUP BY that matches a $group you know.",
+      "Note where you’d add a unique ORDER BY tiebreaker for keyset later.",
+    ],
+    interview: [
+      { q: "How do you express Mongoose populate in SQL?", a: "A JOIN (or a second query you batch yourself) on the foreign key. I select only the columns I need, sort with a stable key, and I don’t pretend populate was free — it was still data access." },
+    ],
+    resources: [
+      { label: "SELECT / JOIN", href: `${PGDOCS}/queries.html` },
+      { label: "Aggregate functions", href: `${PGDOCS}/functions-aggregate.html` },
+    ],
+  },
+  {
+    id: "pg-3", track: "postgres", day: 0, minutes: 45,
+    title: "Schema-less → constraints & migrations",
+    scenario: "In Mongo you “just added a field.” A Postgres migration locks the table at noon and the site stalls.",
+    intro: `Mongo’s flexibility moves the cost to **readers** (every shape is possible). Postgres asks you to **migrate**:
+
+- \`NOT NULL\`, \`CHECK\`, \`UNIQUE\`, \`FOREIGN KEY\` — shared rules
+- Expand/contract migrations beat big-bang rewrites
+- Adding a nullable column is usually cheap; backfills and \`NOT NULL\` need a plan
+- \`lock_timeout\` on DDL so you fail fast instead of queueing the site (deep dive in the locks lesson)
+
+MERN analogy: Mongoose validation helps the Node process; migrations + constraints help every process — including agents with their own connection string.`,
+    goals: [
+      "Contrast “add a field” with a migration mindset",
+      "List constraints that replace app-only validation",
+      "Name expand/contract and lock_timeout as safety habits",
+    ],
+    pitfalls: [
+      "Long ACCESS EXCLUSIVE migrations without lock_timeout",
+      "Backfilling millions of rows in one transaction",
+      "Trusting only Pydantic/Mongoose while agents write SQL",
+    ],
+    code: [
+      {
+        label: "migrate.sql",
+        lang: "sql",
+        code: `-- Expand: add nullable column (keep old writers working)
+ALTER TABLE orders ADD COLUMN priority int;
+-- App starts writing priority
+-- Backfill in batches…
+-- Contract: enforce
+ALTER TABLE orders ALTER COLUMN priority SET DEFAULT 0;
+ALTER TABLE orders ALTER COLUMN priority SET NOT NULL;
+-- SET lock_timeout = '2s'; before scary DDL on busy tables
+`,
+      },
+    ],
+    quiz: [
+      { q: "“Just add a field” in Mongo vs Postgres…", options: ["Identical cost", "Postgres usually needs a migration + reader/writer plan", "Postgres forbids new columns", "Only GraphQL can add fields"], answer: 1, why: "Schema is real." },
+      { q: "CHECK / FK help because…", options: ["They replace indexes", "Every client must obey — not only your Express app", "They speed Arena", "They disable MVCC"], answer: 1, why: "Shared enforcement." },
+      { q: "Before ALTER on a hot table…", options: ["SET lock_timeout so you fail fast", "Open a day-long transaction", "Disable auth", "Drop replicas"], answer: 0, why: "Outage prevention." },
+    ],
+    practice: [
+      "Write an expand/contract plan for adding orders.priority.",
+      "List three constraints you’d put on order_lines.",
+      "Note one migration you’d never run without lock_timeout.",
+    ],
+    interview: [
+      { q: "How do you change schema safely coming from Mongo?", a: "I use expand/contract migrations, add constraints once backfill is done, and set lock_timeout on DDL so a blocked ALTER can’t take the site down. App validation isn’t enough when agents and BI share the database." },
+    ],
+    resources: [
+      { label: "Constraints", href: `${PGDOCS}/ddl-constraints.html` },
+      { label: "ALTER TABLE", href: `${PGDOCS}/sql-altertable.html` },
+    ],
+  },
+  {
+    id: "pg-9", track: "postgres", day: 0, minutes: 110,
     title: "Reading EXPLAIN (ANALYZE, BUFFERS)",
     scenario: "A multi-tenant SaaS orders table: 2 million rows, 200 tenants. Five queries are slow.",
-    intro: `Tuning is a loop: **find** the expensive query, **read** its plan, **change one thing**, **measure** again.
+    intro: `Tuning is a loop: **find** the expensive query, **read** its plan, **change one thing**, **measure** again. (Mongo’s \`explain("executionStats")\` is the cousin habit — here the vocabulary is nodes, buffers, and row estimates.)
+
 
 \`EXPLAIN\` shows the plan the optimiser chose; \`ANALYZE\` actually runs it and adds real row counts and times; \`BUFFERS\` shows how many 8 kB pages were touched (and how many came from disk). Read plans **inside out**: the most indented node runs first and feeds its parent.
 
@@ -47,10 +245,10 @@ The plans below are real output from your lab, captured on PostgreSQL 15.`,
     ],
   },
   {
-    id: "pg-10", track: "postgres", day: 17, minutes: 110,
+    id: "pg-10", track: "postgres", day: 0, minutes: 110,
     title: "Composite, partial, expression and GIN indexes",
     scenario: "Fix Q1, Q2, Q3 and Q5 with one index each, re-measuring after every change.",
-    intro: `Pick the index from the **query shape**:
+    intro: `Pick the index from the **query shape** (same instinct as Mongo compound indexes — **equality fields first**, then sort/range):
 
 - **Composite** \`(a, b, c)\`: equality columns first, then range/sort columns in ORDER BY order. Serves filters on a, a+b, a+b+c, not b alone.
 - **Partial** \`... WHERE status = 'pending'\`: index only the rows you query. Tiny and fast for skewed data.
@@ -80,10 +278,10 @@ Create them with \`CREATE INDEX CONCURRENTLY\` on live tables (it can't run insi
     ],
   },
   {
-    id: "pg-11", track: "postgres", day: 18, minutes: 100,
+    id: "pg-11", track: "postgres", day: 0, minutes: 100,
     title: "Pagination, joins, work_mem and statistics",
     scenario: "Page 401 of a tenant's orders takes 110 ms. Rewrite OFFSET as keyset, then join a tenants table.",
-    intro: `\`OFFSET n\` doesn't skip rows: it produces them and throws them away. Deep pages get linearly slower even with a perfect index. **Keyset pagination** remembers the last row shown and asks for rows after it: \`WHERE (created_at, id) < ($1, $2)\`. The ORDER BY must be unique, hence the id tiebreaker.
+    intro: `\`OFFSET n\` doesn't skip rows: it produces them and throws them away — same deep-page pain as large Mongo \`skip\`. **Keyset pagination** remembers the last row shown and asks for rows after it: \`WHERE (created_at, id) < ($1, $2)\`. The ORDER BY must be unique, hence the id tiebreaker.
 
 Joins: the planner picks **nested loop** (small outer side + index on inner), **hash join** (bigger sets, needs memory), or **merge join** (both sides sorted). If a hash or sort exceeds \`work_mem\` it spills to disk; EXPLAIN shows “external merge” or batches > 1.
 
@@ -98,6 +296,9 @@ Statistics drive all of it. \`ANALYZE\` refreshes them; \`ALTER TABLE ... ALTER 
       { q: "SET work_mem = '1GB' globally. Risk?", options: ["None", "Each sort/hash in each connection may use up to 1 GB: memory blowups", "Queries get slower", "Indexes stop working"], answer: 1, why: "Raise it per session or per role for the queries that need it." },
     ],
     practice: ["Rewrite Q4 as keyset (pg/keyset.sql shows how to get the cursor values).", "Create a tenants table (200 rows), join it, and identify the join type in EXPLAIN.", "Run a big sort with work_mem = '64kB' and find “external merge” in the plan."],
+    interview: [
+      { q: "Why is OFFSET pagination a problem at depth, and what do you use instead?", a: "OFFSET still materializes and discards skipped rows, so page 400 gets linearly slower. Keyset pagination remembers the last (created_at, id) and asks for rows after that unique cursor. Keep ORDER BY unique, raise work_mem only for the sessions that need big hashes/sorts, and ANALYZE after bulk loads so join plans stay honest." },
+    ],
     resources: [
       { label: "Keyset pagination (Use The Index, Luke)", href: "https://use-the-index-luke.com/no-offset" },
       { label: "Resource consumption: work_mem", href: `${PGDOCS}/runtime-config-resource.html` },
@@ -105,10 +306,10 @@ Statistics drive all of it. \`ANALYZE\` refreshes them; \`ALTER TABLE ... ALTER 
     ],
   },
   {
-    id: "pg-12", track: "postgres", day: 19, minutes: 110,
+    id: "pg-12", track: "postgres", day: 0, minutes: 110,
     title: "MVCC, vacuum, locks and safe migrations",
     scenario: "A migration on orders takes the site down at noon. Find out why, and make job workers stop blocking each other.",
-    intro: `**MVCC**: an UPDATE writes a new row version and marks the old one dead. Readers never block writers. \`VACUUM\` later reclaims dead versions, but only those no open transaction could still see. One long or idle-in-transaction session holds back cleanup everywhere: that's **bloat**.
+    intro: `**MVCC**: an UPDATE writes a new row version and marks the old one dead. Readers never block writers. \`VACUUM\` later reclaims dead versions, but only those no open transaction could still see. One long or idle-in-transaction session holds back cleanup everywhere: that's **bloat**. (Mongo multi-doc transactions exist; Postgres MVCC + vacuum is the everyday performance story.)
 
 **Locks**: \`ALTER TABLE\` needs ACCESS EXCLUSIVE. If any transaction holds even a read lock on the table, the ALTER waits, and every new query queues **behind the ALTER**. Always \`SET lock_timeout\` first so the migration fails fast instead of causing an outage.
 
@@ -135,12 +336,12 @@ Statistics drive all of it. \`ANALYZE\` refreshes them; \`ALTER TABLE ... ALTER 
     ],
   },
   {
-    id: "pg-13", track: "postgres", day: 20, minutes: 110,
+    id: "pg-13", track: "postgres", day: 0, minutes: 110,
     title: "pg_stat_statements, pooling and partitioning",
     scenario: "Find the query costing the most database time, survive 2,000 app connections, and partition orders by month.",
     intro: `\`pg_stat_statements\` aggregates every normalised query: calls, total and mean time, rows. **Sort by total_exec_time** to find where the database spends its time; a fast query called millions of times often beats the slowest one. It must be in \`shared_preload_libraries\`.
 
-**Connections** are processes in Postgres: each costs memory. Put **PgBouncer** (transaction pooling) or your platform's pooler in front, and keep app pools small.
+**Connections** are processes in Postgres: each costs memory (Node apps that open a pool per serverless instance hit this hard — same class of storm as too many Mongo client connections). Put **PgBouncer** (transaction pooling) or your platform's pooler in front, and keep app pools small.
 
 **Partitioning** splits a table by range (e.g. month). The planner **prunes** partitions the WHERE clause rules out, and dropping an old month is instant. It doesn't make indexed point lookups faster, and every query should filter on the partition key.
 
@@ -155,6 +356,9 @@ PostgreSQL 19 (Nov 2026) adds \`REPACK (CONCURRENTLY)\` for bloat and \`pg_plan_
       { q: "Main reason for PgBouncer in transaction mode?", options: ["Caching results", "Many app connections share a few server connections", "Encryption", "Query rewriting"], answer: 1, why: "Postgres backends are processes; thousands of them waste memory and hurt throughput." },
     ],
     practice: ["Enable pg_stat_statements and list the top 5 by total_exec_time after running q.sql.", "Partition orders by month and compare plans for a one-month query.", "Read the PostgreSQL 19 release notes for REPACK and pg_plan_advice."],
+    interview: [
+      { q: "How do you find expensive queries and survive connection storms?", a: "Rank with pg_stat_statements by total_exec_time, not mean alone — a cheap query called millions of times often wins. Put PgBouncer (transaction pooling) in front so many app connections share few backends. Partition by range when time filters prune months; never wrap the partition key in a function or you scan every partition." },
+    ],
     resources: [
       { label: "pg_stat_statements", href: `${PGDOCS}/pgstatstatements.html` },
       { label: "Table partitioning", href: `${PGDOCS}/ddl-partitioning.html` },
@@ -163,7 +367,7 @@ PostgreSQL 19 (Nov 2026) adds \`REPACK (CONCURRENTLY)\` for bloat and \`pg_plan_
     ],
   },
   {
-    id: "pg-14", track: "postgres", day: 20, minutes: 45,
+    id: "pg-14", track: "postgres", day: 0, minutes: 45,
     title: "pgvector: HNSW, filters, iterative scans",
     scenario: "RAG embeddings live in Postgres. Product wants tenant-scoped semantic search that still returns k neighbors and stays fast under FAQ QPS.",
     intro: `Agents that store vectors in Postgres use **pgvector**. Two index families matter:

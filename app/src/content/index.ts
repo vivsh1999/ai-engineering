@@ -1,41 +1,55 @@
 import { ADVANCED_LESSONS } from "./advanced";
 import { AGENT_LESSONS } from "./agents";
+import { FASTAPI_LESSONS } from "./fastapi";
+import { GRAPHQL_LESSONS } from "./graphql";
 import { MODERN_LESSONS } from "./modern";
 import { PG_LESSONS } from "./postgres";
 import { ELECTIVE_LESSONS } from "./subjects";
+import { REVIEW_LESSONS } from "./review";
 import type { CatalogGroup, Lesson, SubjectMeta, Track } from "./types";
 
 export type { CatalogGroup, CatalogGroupId, SubjectMeta } from "./types";
 
-export const LESSONS: Lesson[] = [...ADVANCED_LESSONS, ...AGENT_LESSONS, ...PG_LESSONS, ...ELECTIVE_LESSONS, ...MODERN_LESSONS];
+export const LESSONS: Lesson[] = [
+  ...ADVANCED_LESSONS,
+  ...AGENT_LESSONS,
+  ...FASTAPI_LESSONS,
+  ...GRAPHQL_LESSONS,
+  ...PG_LESSONS,
+  ...ELECTIVE_LESSONS,
+  ...MODERN_LESSONS,
+  ...REVIEW_LESSONS,
+];
 
 /**
  * Subject catalog — primary navigation.
  * Grouped by industry ADLC / roadmap stages (not a flat list).
- * Electives (MCP, voice, deploy, TypeScript, inference) stay opt-in for the guided path.
+ * Electives (Backend, MCP, voice, deploy, TypeScript, inference) stay opt-in for the guided path.
  */
 export const TRACKS: SubjectMeta[] = [
-  { id: "foundations", label: "Foundations", blurb: "Least agency, Anthropic workflows, bare loop, stack layers", color: "var(--c-fd)", pathHint: "Guided days 1–2", resourceHints: ["Anthropic", "workflow", "agent"], group: "foundations" },
+  { id: "foundations", label: "Foundations", blurb: "Least agency, Anthropic workflows, bare loop, OpenAI runtimes, A2A", color: "var(--c-fd)", pathHint: "Guided days 1–2", resourceHints: ["Anthropic", "workflow", "agent", "Responses", "Agents SDK", "A2A"], group: "foundations" },
   { id: "models", label: "Models landscape", blurb: "Frontier · System One (Jev/Clairic/Clef) · open-weight · portfolios (Dec 2026)", color: "var(--c-models)", pathHint: "After Foundations; optional before Build", resourceHints: ["model", "LLM", "benchmark", "open-weight", "reasoning", "System One", "Jev", "Clairic"], group: "foundations" },
   { id: "adaptation", label: "Adaptation", blurb: "Fine-tune gate, LoRA/QLoRA, distillation economics", color: "var(--c-adapt)", pathHint: "After Foundations + Models; optional before Build", resourceHints: ["LoRA", "fine-tune", "distillation", "PEFT", "Unsloth"], group: "foundations" },
   { id: "langchain", label: "LangChain", blurb: "createAgent, tools, structured output, middleware", color: "var(--c-lc)", pathHint: "Guided days 3–5", resourceHints: ["LangChain", "createAgent", "middleware"], group: "build" },
   { id: "langgraph", label: "LangGraph", blurb: "State, HITL, checkpoints, multi-agent, invoice project", color: "var(--c-lg)", pathHint: "Guided days 6–10", resourceHints: ["LangGraph", "interrupt", "checkpoint"], group: "build" },
+  { id: "fastapi", label: "FastAPI", blurb: "Express → FastAPI · Pydantic · Depends · JWT · OpenAPI", color: "var(--c-fastapi)", pathHint: "Elective · coming from MERN / before agents in Python", resourceHints: ["FastAPI", "Pydantic", "OpenAPI", "Depends", "Express"], group: "backend", elective: true },
+  { id: "graphql", label: "GraphQL", blurb: "REST → GraphQL · schema · resolvers · DataLoader · Strawberry", color: "var(--c-graphql)", pathHint: "Elective · after REST habits; pairs with FastAPI", resourceHints: ["GraphQL", "DataLoader", "Strawberry", "Apollo", "schema"], group: "backend", elective: true },
+  { id: "postgres", label: "Postgres from Mongo", blurb: "Documents→tables · SQL · EXPLAIN · indexes · pgvector", color: "var(--c-pg)", pathHint: "Elective · after MERN / before RAG", resourceHints: ["Postgres", "MongoDB", "pgvector", "EXPLAIN", "SQL"], group: "backend", elective: true },
   { id: "rag", label: "RAG", blurb: "Retrieve, cite, hybrid search, agentic RAG", color: "var(--c-rag)", pathHint: "Guided days 11–13", resourceHints: ["RAG", "retrieval", "Ragas"], group: "knowledge" },
-  { id: "context", label: "Context engineering", blurb: "Compaction, stores, context rot, token budgets", color: "var(--c-ctx)", pathHint: "Best after LangGraph + Evals (guided day 15)", resourceHints: ["context", "memory", "Anthropic"], group: "knowledge" },
-  { id: "postgres", label: "PostgreSQL tuning", blurb: "EXPLAIN, indexes, keyset, locks, partitions · pgvector", color: "var(--c-pg)", pathHint: "Guided days 16–20", resourceHints: ["Postgres", "pgvector", "EXPLAIN"], group: "knowledge" },
+  { id: "context", label: "Context engineering", blurb: "Compaction, Mem0/Letta/Graphiti, context rot, token budgets", color: "var(--c-ctx)", pathHint: "Best after LangGraph + Evals (guided day 15)", resourceHints: ["context", "memory", "Mem0", "Letta", "Graphiti", "Anthropic"], group: "knowledge" },
   { id: "evals", label: "Evals & CI", blurb: "Error analysis → taxonomy → trajectory gates · reasoning models", color: "var(--c-ops)", pathHint: "Guided day 14", resourceHints: ["eval", "LangSmith", "Hamel", "DeepEval"], group: "quality" },
   { id: "security", label: "Agentic security", blurb: "OWASP-style injection, allowlists, safety tooling", color: "var(--c-sec)", pathHint: "Guided day 15", resourceHints: ["OWASP", "security", "injection", "Promptfoo"], group: "quality" },
-  { id: "deploy", label: "Deploy", blurb: "Checkpoints, CI, authz · OTel GenAI · computer use", color: "var(--c-deploy)", pathHint: "Elective · after Evals & LangGraph checkpoints", resourceHints: ["Deploy", "LangSmith", "Cloudflare", "Bedrock", "OpenTelemetry", "computer use"], group: "ship", elective: true },
+  { id: "deploy", label: "Deploy", blurb: "Checkpoints, CI, authz · OTel · computer use · browser agents", color: "var(--c-deploy)", pathHint: "Elective · after Evals & LangGraph checkpoints", resourceHints: ["Deploy", "LangSmith", "Cloudflare", "Bedrock", "OpenTelemetry", "computer use", "browser-use", "Stagehand", "E2B", "Temporal"], group: "ship", elective: true },
   { id: "inference", label: "Inference & cost", blurb: "Cache, gateways, vLLM/SGLang, P/D disagg, class routing", color: "var(--c-inf)", pathHint: "Elective · after Models; pairs with Deploy", resourceHints: ["vLLM", "prompt cache", "inference", "gateway", "cost", "llm-d", "disaggregation"], group: "ship", elective: true },
   { id: "mcp", label: "MCP", blurb: "Host/client/server · Agent Skills · supply chain", color: "var(--c-mcp)", pathHint: "Elective · after Agentic security", resourceHints: ["MCP", "Model Context", "Skills", "SKILL.md"], group: "interfaces", elective: true },
   { id: "voice", label: "Voice agents", blurb: "Realtime vs chained STT→LLM→TTS", color: "var(--c-voice)", pathHint: "Elective · after Foundations; latency-first", resourceHints: ["voice", "Realtime", "LiveKit"], group: "interfaces", elective: true },
   { id: "typescript", label: "TypeScript AI", blurb: "AI SDK vs LangGraph.js vs Agents JS", color: "var(--c-ts)", pathHint: "Elective · after LangChain/LangGraph path", resourceHints: ["TypeScript", "AI SDK", "LangGraph.js", "Agents JS"], group: "interfaces", elective: true },
-  { id: "review", label: "Interview drill", blurb: "Answer aloud in under two minutes", color: "var(--c-rv)", pathHint: "Guided day 21", resourceHints: ["interview"], group: "assessment" },
+  { id: "review", label: "Interview drill", blurb: "Answer aloud in under two minutes", color: "var(--c-rv)", pathHint: "Guided day 16", resourceHints: ["interview"], group: "assessment" },
 ];
 
 /**
  * Catalog groups — ADLC / roadmap aligned; Foundations now includes models + adaptation;
- * Ship includes inference & cost (2026 “year of inference”).
+ * Backend is elective (MERN → FastAPI / GraphQL / Postgres); Ship includes inference & cost.
  */
 export const CATALOG_GROUPS: CatalogGroup[] = [
   {
@@ -53,11 +67,18 @@ export const CATALOG_GROUPS: CatalogGroup[] = [
     subjectIds: ["langchain", "langgraph"],
   },
   {
+    id: "backend",
+    label: "Backend from MERN",
+    blurb: "Elective bridges if you know Express/Mongo — FastAPI, GraphQL, and Postgres (SQL + tuning + pgvector).",
+    color: "var(--c-fastapi)",
+    subjectIds: ["fastapi", "graphql", "postgres"],
+  },
+  {
     id: "knowledge",
     label: "Knowledge & memory",
-    blurb: "Retrieval, context budgets, and Postgres/pgvector — roadmap memory + DL.AI RAG/vector layers.",
+    blurb: "Retrieval and context budgets — roadmap memory + DL.AI RAG/vector layers. (Postgres lives under Backend.)",
     color: "var(--c-rag)",
-    subjectIds: ["rag", "context", "postgres"],
+    subjectIds: ["rag", "context"],
   },
   {
     id: "quality",
@@ -89,7 +110,7 @@ export const CATALOG_GROUPS: CatalogGroup[] = [
   },
 ];
 
-/** Optional 21-day guided path (does not include electives). */
+/** Optional 16-day guided path (does not include electives). */
 export const SCHEDULE: { day: number; title: string; build: string }[] = [
   { day: 1, title: "Least agency + Anthropic workflow patterns", build: "Defend RAG/chain/agent; name all five workflows" },
   { day: 2, title: "Bare loop + framework/runtime/harness", build: "Run bare loop; explain Academy stack layers" },
@@ -106,12 +127,7 @@ export const SCHEDULE: { day: number; title: string; build: string }[] = [
   { day: 13, title: "Agentic RAG with caps & refusal", build: "Sketch rewrite → retrieve → grade → answer|refuse" },
   { day: 14, title: "Error analysis → CI trajectory gates", build: "Taxonomy from traces; run ci/eval-gate.mjs" },
   { day: 15, title: "OWASP security + context engineering", build: "Stop injection; feel context rot; set token SLO" },
-  { day: 16, title: "EXPLAIN (ANALYZE, BUFFERS)", build: "Load the lab, explain all five queries" },
-  { day: 17, title: "Composite, partial, expression, GIN indexes", build: "One index at a time, re-measure" },
-  { day: 18, title: "Pagination, joins, work_mem, statistics", build: "OFFSET → keyset; join tenants" },
-  { day: 19, title: "MVCC, vacuum, bloat, locks, migrations", build: "Watch one session block another" },
-  { day: 20, title: "pg_stat_statements, pooling, partitioning + pgvector", build: "Partition by month; then HNSW vs filtered ANN in the pgvector gym" },
-  { day: 21, title: "Interview drill + push portfolio", build: "Answer the questions aloud; export progress backup" },
+  { day: 16, title: "Interview drill + push portfolio", build: "Answer the questions aloud; export progress backup" },
 ];
 
 export const lessonsForDay = (d: number) => LESSONS.filter((l) => l.day === d && l.day > 0);
@@ -138,6 +154,5 @@ export function trackForDay(day: number): Track {
   if (day <= 13) return "rag";
   if (day === 14) return "evals";
   if (day === 15) return "security";
-  if (day <= 20) return "postgres";
   return "review";
 }

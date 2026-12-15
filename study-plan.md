@@ -2,13 +2,13 @@
 
 9 December 2026
 
-**Prefer subjects first.** In the hub (`cd app && npm run dev`), Home is a subject catalog — pick Foundations, LangGraph, RAG, Evals, Security, Postgres, or electives (MCP, voice, deploy, TypeScript). The **21-day guided path below is optional** if you want a fixed sequence; electives are not on that path.
+**Prefer subjects first.** In the hub (`cd app && npm run dev`), Home is a subject catalog — pick Foundations, LangGraph, RAG, Evals, Security, or electives (Backend from MERN: FastAPI / GraphQL / Postgres, MCP, voice, deploy, TypeScript). The **16-day guided path below is optional** if you want a fixed sequence; electives are not on that path.
 
 This markdown file is the printable outline of the guided path; lessons, simulators, labs, and gyms live in the app.
 
-## Optional three-week guided path
+## Optional 16-day guided path
 
-Plan on 1.5 to 2 hours a day if you follow the sequence. Order matches how strong teams hire in 2026: least agency → frameworks → RAG → evals/security → data.
+Plan on 1.5 to 2 hours a day if you follow the sequence. Order matches how strong teams hire in 2026: least agency → frameworks → RAG → evals/security → interview.
 
 | Days | Topic | Build | Done when you can |
 | --- | --- | --- | --- |
@@ -17,8 +17,7 @@ Plan on 1.5 to 2 hours a day if you follow the sequence. Order matches how stron
 | 6 to 10 | LangGraph | Invoice approval workflow | Pause for a human, restart the process, resume |
 | 11 to 13 | RAG | Cited help-centre assistant | Diagnose retrieval vs generation failures |
 | 14 to 15 | Evals · Security · Ops | Frozen CI gate + injection defence | Merge on green; stop OWASP-style attacks |
-| 16 to 20 | PostgreSQL tuning | Slow-query lab on 2 million orders | Read a query plan and justify each index |
-| 21 | Review | Push portfolio + drill | Answer the questions aloud |
+| 16 | Review | Push portfolio + drill | Answer the questions aloud |
 
 ## Days 1 to 2: Foundations
 
@@ -239,17 +238,30 @@ Stage 10 is the evals ground: assert routes and tool calls, not reply prose. Tre
 
 In the hub: RAG failure gym (days 11–13), then eval CI gate + OWASP security gym + memory/cost (days 14–15). Run `node ci/eval-gate.mjs` before you call day 14 done.
 
-## Days 16 to 20: PostgreSQL tuning
+## Day 16: Interview drill
 
-Tuning is a loop: find the expensive query, read its plan, change one thing, measure again. The industrial example is a multi-tenant SaaS `orders` table with 2 million rows and 200 tenants.
+Answer aloud in the hub (`review-1`). Export a progress backup when you are done.
 
-| Day | Learn | Do |
+## Elective: Backend from MERN (FastAPI, GraphQL, Postgres)
+
+Not on the 16-day path. In the hub, open the **Backend from MERN** catalog group:
+
+- **FastAPI** — Express → Pydantic, Depends, JWT, OpenAPI
+- **GraphQL** — REST tradeoffs, resolvers, DataLoader, Strawberry/Apollo
+- **Postgres from Mongo** — documents→tables, SQL, then the tuning lab below
+
+### PostgreSQL tuning lab (hub subject)
+
+Tuning is a loop: find the expensive query, read its plan, change one thing, measure again. The industrial example is a multi-tenant SaaS `orders` table with 2 million rows and 200 tenants. Start with hub lessons `pg-1`–`pg-3` if you are coming from Mongo.
+
+| Lesson | Learn | Do |
 | --- | --- | --- |
-| 9 | `EXPLAIN (ANALYZE, BUFFERS)`: scans, sorts, estimated vs actual rows | Load the data, explain all five queries |
-| 10 | Composite, partial, expression and GIN indexes | Add one index at a time and re-measure |
-| 11 | Pagination, join strategies, `work_mem`, statistics | Rewrite OFFSET as keyset; join a `tenants` table |
-| 12 | MVCC, vacuum, bloat, locks, safe migrations | Hold a transaction open in one session and watch another block |
-| 13 | `pg_stat_statements`, connection pooling, partitioning | Partition `orders` by month and compare plans |
+| pg-9 | `EXPLAIN (ANALYZE, BUFFERS)`: scans, sorts, estimated vs actual rows | Load the data, explain all five queries |
+| pg-10 | Composite, partial, expression and GIN indexes | Add one index at a time and re-measure |
+| pg-11 | Pagination, join strategies, `work_mem`, statistics | Rewrite OFFSET as keyset; join a `tenants` table |
+| pg-12 | MVCC, vacuum, bloat, locks, safe migrations | Hold a transaction open in one session and watch another block |
+| pg-13 | `pg_stat_statements`, connection pooling, partitioning | Partition `orders` by month and compare plans |
+| pg-14 | pgvector HNSW / filtered ANN | Run the pgvector gym; measure recall under filters |
 
 ### Load the lab
 

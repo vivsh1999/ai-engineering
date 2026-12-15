@@ -25,6 +25,8 @@
   --c-sec: #9f1239;
   --c-ctx: #0e7490;
   --c-pg: #336791;
+  --c-fastapi: #009688;
+  --c-graphql: #e10098;
   --c-mcp: #0e7490;
   --c-voice: #a21caf;
   --c-deploy: #047857;
@@ -70,6 +72,8 @@
     --c-sec: #fb7185;
     --c-ctx: #22d3ee;
     --c-pg: #7dd3fc;
+    --c-fastapi: #2dd4bf;
+    --c-graphql: #f472b6;
     --c-mcp: #22d3ee;
     --c-voice: #e879f9;
     --c-deploy: #34d399;
@@ -109,6 +113,8 @@
   --c-sec: #fb7185;
   --c-ctx: #22d3ee;
   --c-pg: #7dd3fc;
+  --c-fastapi: #2dd4bf;
+  --c-graphql: #f472b6;
   --c-mcp: #22d3ee;
   --c-voice: #e879f9;
   --c-deploy: #34d399;

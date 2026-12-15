@@ -1,7 +1,7 @@
 import { LESSONS, SCHEDULE, TRACKS, lessonsForDay, trackForDay } from "../content";
 import { todayDay, useProgress } from "../store";
 
-/** Optional 21-day guided path — not required to use the hub. */
+/** Optional 16-day guided path — not required to use the hub. */
 export function PathPage({ go }: { go: (id: string) => void }) {
   const { progress, update } = useProgress();
   const today = todayDay(progress.startDate);
@@ -14,10 +14,10 @@ export function PathPage({ go }: { go: (id: string) => void }) {
     <div className="path-page">
       <header className="lesson-head" style={{ ["--track" as any]: "var(--c-lg)" }}>
         <div className="crumbs"><span className="track-dot" /> Optional · Guided path</div>
-        <h1>21-day guided path</h1>
+        <h1>16-day guided path</h1>
         <p className="scenario">
           <span>Note</span>
-          Follow this only if you want a sequence. Prefer picking stages on Home (Foundations → Build → Knowledge → Test → Ship). Electives (MCP, voice, deploy, TypeScript, inference) and the Models / Adaptation subjects are choosable anytime — not required on this 21-day path.
+          Follow this only if you want a sequence. Prefer picking stages on Home (Foundations → Build → Backend → Knowledge → Test → Ship). Electives (Backend from MERN, MCP, voice, deploy, TypeScript, inference) and the Models / Adaptation subjects are choosable anytime — not required on this 16-day path.
         </p>
         <div className="lesson-stats">
           <span>{pathDone}/{pathLessons.length} path lessons</span>

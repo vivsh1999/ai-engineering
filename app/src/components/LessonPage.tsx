@@ -177,7 +177,7 @@ export function LessonPage({ lesson, go }: { lesson: Lesson; go: (id: string) =>
 
       <footer className="pager">
         {prev ? <button className="btn" onClick={() => go(prev.id)}>← {prev.title}</button> : <span />}
-        {next ? <button className="btn btn-primary" onClick={() => { if (!p.done) setLesson(lesson.id, { done: true }); go(next.id); }}>{p.done ? "" : "Done & "}next: {next.title} →</button> : <button className="btn btn-primary" onClick={() => go("review")}>Day 14 review →</button>}
+        {next ? <button className="btn btn-primary" onClick={() => { if (!p.done) setLesson(lesson.id, { done: true }); go(next.id); }}>{p.done ? "" : "Done & "}next: {next.title} →</button> : <button className="btn btn-primary" onClick={() => { if (!p.done) setLesson(lesson.id, { done: true }); go("review"); }}>{p.done ? "" : "Done & "}Interview drill →</button>}
       </footer>
     </article>
   );

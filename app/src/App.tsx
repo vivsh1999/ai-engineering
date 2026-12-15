@@ -97,16 +97,38 @@ export function App() {
                 const t = subjectById(tid);
                 if (!t) return null;
                 if (t.id === "review") {
+                  const reviewLessons = LESSONS.filter((l) => l.track === "review");
                   return (
-                    <button
-                      key={t.id}
-                      className={`nav-item ${route === "review" ? "active" : ""} ${leftOff === "review" ? "nav-leftoff" : ""}`}
-                      onClick={() => go("review")}
-                    >
-                      {leftOff === "review" && <span className="nav-pin" title="Left off here">▸</span>}
-                      Interview drill
-                      <small className="nav-lesson-count">{stats.drill.done}/{stats.drill.total}</small>
-                    </button>
+                    <div key={t.id} className="nav-subject-block">
+                      <button
+                        className={`nav-item ${route === "review" ? "active" : ""} ${leftOff === "review" ? "nav-leftoff" : ""}`}
+                        onClick={() => go("review")}
+                      >
+                        {leftOff === "review" && <span className="nav-pin" title="Left off here">▸</span>}
+                        Interview drill
+                        <small className="nav-lesson-count">{stats.drill.done}/{stats.drill.total}</small>
+                      </button>
+                      {reviewLessons.map((l) => {
+                        const isLeft = leftOff === l.id;
+                        const isDone = done(l.id);
+                        const isVisited = visited(l.id);
+                        return (
+                          <button
+                            key={l.id}
+                            className={`nav-item nav-lesson ${route === l.id ? "active" : ""} ${isDone ? "done" : ""} ${isVisited && !isDone ? "visited" : ""} ${isLeft ? "nav-leftoff" : ""}`}
+                            onClick={() => go(l.id)}
+                          >
+                            <span
+                              className={`nav-check ${isDone ? "is-done" : isVisited ? "is-visited" : ""}`}
+                              aria-hidden
+                            >
+                              {isDone ? "✓" : isLeft ? "▸" : isVisited ? "·" : ""}
+                            </span>
+                            {l.title}
+                          </button>
+                        );
+                      })}
+                    </div>
                   );
                 }
                 const onSubject = subjectId === t.id || LESSONS.some((l) => l.track === t.id && l.id === route);
@@ -343,9 +365,9 @@ function Palette({ onClose, go }: { onClose: () => void; go: (id: string) => voi
       {
         id: "path",
         title: "Guided path",
-        sub: "Optional 21-day sequence",
-        hay: "guided path schedule 21 day roadmap",
-        chunks: [{ kind: "blurb", text: "Optional 21-day guided path schedule and roadmap" }],
+        sub: "Optional 16-day sequence",
+        hay: "guided path schedule 16 day roadmap",
+        chunks: [{ kind: "blurb", text: "Optional 16-day guided path schedule and roadmap" }],
       },
       {
         id: "resources",

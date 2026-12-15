@@ -132,7 +132,7 @@ export function Home({ go }: { go: (id: string) => void }) {
 
       <section className="card" style={{ marginTop: 28 }}>
         <h2>Want a sequence?</h2>
-        <p className="muted">The guided path is optional — Foundations through Postgres in 21 days. Electives (MCP, voice, deploy, TypeScript) stay out of it.</p>
+        <p className="muted">The guided path is optional — Foundations through interview drill in 16 days. Electives (Backend from MERN, MCP, voice, deploy, TypeScript) stay out of it.</p>
         <button className="btn btn-primary" onClick={() => go("path")}>Open guided path →</button>
       </section>
     </div>
