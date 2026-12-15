@@ -7,6 +7,7 @@ import { Resources } from "./components/Resources";
 import { Review } from "./components/Review";
 import { SubjectPage } from "./components/SubjectPage";
 import { PathPage } from "./components/PathPage";
+import { SyncPanel } from "./components/SyncPanel";
 import { RESOURCE_COUNT } from "./content/resources";
 import { computeProgressStats } from "./progressStats";
 
@@ -213,6 +214,7 @@ export function App() {
               ))}
             </div>
           </div>
+          <SyncPanel />
           <div className="theme-cycle" role="group" aria-label="Theme">
             {(["light", "system", "dark"] as const).map((opt) => (
               <button

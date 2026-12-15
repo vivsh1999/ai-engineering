@@ -1,10 +1,20 @@
 {
-  
   "name": "learn-vivsh",
+  "main": "worker/index.ts",
   "compatibility_date": "2026-12-01",
   "assets": {
     "directory": "./app/dist",
-    "not_found_handling": "single-page-application"
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
   },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "learn-vivsh-db",
+      "database_id": "fe34e67c-e3c3-483a-8093-f0f78f2202cb",
+      "migrations_dir": "migrations"
+    }
+  ],
   "routes": [{ "pattern": "learn.vivsh.com", "custom_domain": true }]
 }
