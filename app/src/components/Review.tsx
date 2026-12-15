@@ -78,7 +78,7 @@ export function Review({ go }: { go: (id: string) => void }) {
   return (
     <div className="review">
       <header className="lesson-head" style={{ ["--track" as any]: "var(--c-rv)" }}>
-        <div className="crumbs"><span className="track-dot" /> Day 21 · Interview review</div>
+        <div className="crumbs"><span className="track-dot" /> Day 16 · Interview review</div>
         <h1>Answer each aloud in under two minutes</h1>
         <p className="scenario"><span>How</span>Pick a question, start the timer, answer out loud using your own lab runs, then compare with the outline and rate yourself honestly.</p>
         <div className="lesson-stats">
