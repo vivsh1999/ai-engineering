@@ -44,8 +44,8 @@ This gym is a no-key sketch of card → task → status.`,
     ],
     practice: [
       "Run research vs toolish presets; write one sentence on which protocol fits each.",
-      "Toggle MCP-only glue and note what breaks.",
-      "Sketch an Agent Card for your invoice specialist (skills + auth).",
+      "Turn on “Fake A2A with MCP tool dumps” and note what breaks.",
+      "Sketch an Agent Card for an “invoice specialist” agent that other agents can ask to check a supplier invoice: list its skills and how callers authenticate.",
     ],
     interview: [
       { q: "When do you use A2A instead of MCP?", a: "MCP when I need tools and resources. A2A when another agent must run its own loop and return a task/artifact — with Agent Cards and auth. I don’t fake peers as MCP tools." },
@@ -88,7 +88,7 @@ Security still matters: allowlist servers, namespace tools, never treat server t
     practice: [
       "Run all three presets; note Blocked vs Called.",
       "Enable untrusted server + rogue preset; then disable and re-run.",
-      "Sketch which MCP servers your invoice agent would need.",
+      "An agent reads supplier invoices, looks up purchase orders and records payments. Sketch which MCP servers it would need.",
     ],
     interview: [
       { q: "What is MCP and when would you use it?", a: "MCP is an open protocol so agents can call tools and read resources from many apps through one contract. I use it to avoid one-off integrations, but I still allowlist servers, namespace tools, and keep authz in my app — the protocol doesn't make a rogue server safe." },
@@ -127,7 +127,7 @@ Skills complement MCP — they don’t replace allowlists or authz.`,
     practice: [
       "Compare dump vs progressive presets in the gym.",
       "Enable rug-pull and shell-skill toggles; write the control you’d require.",
-      "Draft a 10-line SKILL.md outline for your invoice runbook.",
+      "Draft a 10-line SKILL.md outline for a runbook on approving supplier invoices.",
     ],
     interview: [
       { q: "How do Agent Skills relate to MCP?", a: "Skills package procedures with progressive loading; MCP exposes tools/resources. MCP can also serve skills as versioned resources. I still allowlist servers and verify digests — skills are untrusted content." },
@@ -181,11 +181,11 @@ Pick from product constraints: interruption, tool timing, cost, compliance recor
   {
     id: "deploy-1", track: "deploy", day: 0, minutes: 65,
     title: "Deploy readiness: runtimes & gates",
-    scenario: "Friday ship of the invoice agent — three runtimes on the table, checklist incomplete.",
+    scenario: "Friday ship of an invoice approval agent (reads invoices, waits for a manager, records payment) — three runtimes on the table, checklist incomplete.",
     intro: `Deploy is not “docker push and pray.” Before production:
 
 - Durable **checkpointer** / thread ids for HITL and crash recovery
-- **CI eval gate** (this repo: \`ci/eval-gate.mjs\`)
+- **CI eval gate** (the course repo: \`ci/eval-gate.mjs\`)
 - **Authz** from the app, not the model
 - HITL on irreversible tools; secrets out of prompts/logs
 
@@ -208,7 +208,7 @@ Runtimes differ (managed agent hosts, edge workers, serverless AI routes) — th
     ],
     practice: [
       "Fail the checklist with each experiment once.",
-      "Pick a runtime for your invoice agent and justify in two sentences.",
+      "Pick a runtime for that invoice approval agent and justify it in two sentences.",
       "Confirm \`node ci/eval-gate.mjs\` is green locally.",
     ],
     interview: [
@@ -284,7 +284,7 @@ Production pattern: sandbox the driver, approve risky actions, bound steps, pref
       { q: "Stable login flow is best as…", options: ["Always pure computer-use", "Scripted/deterministic when possible", "Max temperature", "Arena pick"], answer: 1, why: "Hybrid browser stacks." },
     ],
     practice: [
-      "Fail the gym with noSandbox and noApprove once each.",
+      "Fail the gym once with “Driver on host desktop (no sandbox)” and once with “Skip human approval for actions”.",
       "Write a three-line policy: which UI actions always need HITL.",
       "List one step you’d script instead of leaving to the model.",
     ],
@@ -327,7 +327,7 @@ Production rule: **hybrid**. Script what is stable; let the model handle ambigui
       { q: "browser-use 1.0 runs on…", options: ["Only CSS", "Pydantic AI + CDP/REPL", "EXPLAIN plans", "Vacuum"], answer: 1, why: "Typed Python browser agent stack." },
     ],
     practice: [
-      "Fail the gym once with screenshotOnly on login and once with trustPage on inject.",
+      "Fail the gym twice: “Screenshot agent only” on the login preset, then “Treat page text as trusted instructions” on the injected-page preset.",
       "Write a three-line hybrid policy for your portal (script vs AI vs HITL).",
       "List one step you would never let a browser agent take without approval.",
     ],
@@ -371,7 +371,7 @@ Independent LoCoMo-style runs often show **full context** or **raw turn search**
     ],
     practice: [
       "Run each preset; write the recommended architecture.",
-      "Toggle oneBag and note why it fails every need.",
+      "Turn on “Stuff everything into one vector index” and note why it fails every need.",
       "Sketch write-gates you’d require before durable memory updates.",
     ],
     interview: [
@@ -414,7 +414,7 @@ This is the same least-agency idea as bare loop vs framework: pick the thinnest 
     ],
     practice: [
       "Run each preset; write the matched surface.",
-      "Force alwaysManaged and note which jobs break.",
+      "Turn on “Always use managed Agents API” and note which jobs break.",
       "Map one internal feature to Responses vs SDK vs Agents API.",
     ],
     interview: [
@@ -442,7 +442,7 @@ If you already know **Express + React**, AI SDK is the streaming UI layer that f
     goals: [
       "Match UI streaming vs HITL durability to a TS library",
       "Say what AI SDK does not replace (checkpointers)",
-      "Know where this repo’s \`agents/\` TypeScript examples live",
+      "Know where the course repo’s \`agents/\` TypeScript examples live",
     ],
     pitfalls: [
       "Using AI SDK alone when you need cross-process HITL",

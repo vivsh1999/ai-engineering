@@ -17,6 +17,7 @@ export function App() {
   const [route, setRoute] = useState(routeFromHash());
   const [navOpen, setNavOpen] = useState(false);
   const [palette, setPalette] = useState(false);
+  const [helpOpen, setHelpOpen] = useState(false);
   const { progress, update } = useProgress();
 
   useEffect(() => {
@@ -26,13 +27,34 @@ export function App() {
   }, []);
 
   useEffect(() => {
+    let chord: string | null = null;
+    let chordTimer: number | undefined;
     const f = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); setPalette((p) => !p); }
-      if (e.key === "Escape") setPalette(false);
+      const t = e.target as HTMLElement | null;
+      const typing = t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable);
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); setPalette((p) => !p); setHelpOpen(false); return; }
+      if (e.key === "Escape") { setPalette(false); setHelpOpen(false); return; }
+      if (typing) return;
+      if (e.key === "?" || (e.shiftKey && e.key === "/")) { e.preventDefault(); setHelpOpen((h) => !h); return; }
+      if (e.key.toLowerCase() === "g" && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        chord = "g";
+        window.clearTimeout(chordTimer);
+        chordTimer = window.setTimeout(() => { chord = null; }, 800);
+        return;
+      }
+      if (chord === "g") {
+        chord = null;
+        window.clearTimeout(chordTimer);
+        const k = e.key.toLowerCase();
+        if (k === "h") { e.preventDefault(); location.hash = "/home"; }
+        else if (k === "p") { e.preventDefault(); location.hash = "/path"; }
+        else if (k === "l") { e.preventDefault(); location.hash = "/resources"; }
+        else if (k === "r" && progress.lastRoute) { e.preventDefault(); location.hash = `/${progress.lastRoute}`; }
+      }
     };
     addEventListener("keydown", f);
-    return () => removeEventListener("keydown", f);
-  }, []);
+    return () => { removeEventListener("keydown", f); window.clearTimeout(chordTimer); };
+  }, [progress.lastRoute]);
 
   useEffect(() => {
     const t = progress.theme ?? "system";
@@ -73,128 +95,150 @@ export function App() {
     return byId(leftOff)?.title ?? leftOff;
   }, [leftOff]);
 
+  const ELECTIVE_NAV = new Set(["backend", "ship", "interfaces"]);
+  const coreGroups = CATALOG_GROUPS.filter((g) => !ELECTIVE_NAV.has(g.id));
+  const electiveGroups = CATALOG_GROUPS.filter((g) => ELECTIVE_NAV.has(g.id));
+  const nextContinue = stats.nextLesson;
+
+  const renderNavSubjects = (g: (typeof CATALOG_GROUPS)[number]) =>
+    g.subjectIds.map((tid) => {
+      const t = subjectById(tid);
+      if (!t) return null;
+      if (t.id === "review") {
+        const reviewLessons = LESSONS.filter((l) => l.track === "review");
+        const reviewOpen = route === "review" || reviewLessons.some((l) => l.id === route || l.id === leftOff);
+        return (
+          <div key={t.id} className="nav-subject-block">
+            <button
+              className={`nav-item ${route === "review" || reviewLessons.some((l) => l.id === route) ? "active" : ""} ${leftOff === "review" || reviewLessons.some((l) => l.id === leftOff) ? "nav-leftoff" : ""}`}
+              onClick={() => go("review")}
+            >
+              {(leftOff === "review" || reviewLessons.some((l) => l.id === leftOff)) && <span className="nav-pin" title="Left off here">▸</span>}
+              Interview drill
+              <small className="nav-lesson-count">{stats.drill.done}/{stats.drill.total} nailed</small>
+            </button>
+            {reviewOpen && reviewLessons.map((l) => {
+              const isLeft = leftOff === l.id;
+              const isDone = done(l.id);
+              const isVisited = visited(l.id);
+              return (
+                <button
+                  key={l.id}
+                  className={`nav-item nav-lesson ${route === l.id ? "active" : ""} ${isDone ? "done" : ""} ${isVisited && !isDone ? "visited" : ""} ${isLeft ? "nav-leftoff" : ""}`}
+                  onClick={() => go(l.id)}
+                >
+                  <span className={`nav-check ${isDone ? "is-done" : isVisited ? "is-visited" : ""}`} aria-hidden>
+                    {isDone ? "✓" : isLeft ? "▸" : isVisited ? "·" : ""}
+                  </span>
+                  {l.title}
+                </button>
+              );
+            })}
+          </div>
+        );
+      }
+      const trackLessons = LESSONS.filter((l) => l.track === t.id);
+      const onSubject = subjectId === t.id || trackLessons.some((l) => l.id === route);
+      const lessonsExpanded = onSubject || trackLessons.some((l) => l.id === leftOff);
+      const sub = stats.bySubject[t.id]?.lessons ?? { done: 0, total: 0, pct: 0 };
+      const complete = sub.total > 0 && sub.done === sub.total;
+      const subjectLeftOff = leftOff === `subject/${t.id}` || trackLessons.some((l) => l.id === leftOff);
+      return (
+        <div key={t.id} className={`nav-subject-block${t.elective ? " nav-elective-block" : ""}`}>
+          <button
+            className={`nav-item nav-subject ${onSubject ? "active" : ""} ${complete ? "nav-complete" : ""} ${subjectLeftOff ? "nav-leftoff" : ""}`}
+            onClick={() => go(`subject/${t.id}`)}
+          >
+            <span className="nav-subject-main">
+              <span className="nav-subject-label">
+                {subjectLeftOff && <span className="nav-pin" title="Left off here">▸</span>}
+                {t.label}
+                {t.elective && <small className="nav-elective">optional</small>}
+              </span>
+              <span className="nav-subject-meter" aria-hidden>
+                <i style={{ width: `${sub.pct}%` }} />
+              </span>
+            </span>
+            <small className="nav-lesson-count">{sub.done}/{sub.total}</small>
+          </button>
+          {lessonsExpanded && trackLessons.map((l) => {
+            const isLeft = leftOff === l.id;
+            const isDone = done(l.id);
+            const isVisited = visited(l.id);
+            return (
+              <button
+                key={l.id}
+                className={`nav-item nav-lesson ${route === l.id ? "active" : ""} ${isDone ? "done" : ""} ${isVisited && !isDone ? "visited" : ""} ${isLeft ? "nav-leftoff" : ""}`}
+                onClick={() => go(l.id)}
+              >
+                <span className={`nav-check ${isDone ? "is-done" : isVisited ? "is-visited" : ""}`} aria-hidden>
+                  {isDone ? "✓" : isLeft ? "▸" : isVisited ? "·" : ""}
+                </span>
+                {l.title}
+              </button>
+            );
+          })}
+        </div>
+      );
+    });
+
   return (
     <div className="app">
       <aside className={`sidebar ${navOpen ? "open" : ""}`}>
         <button className="brand" onClick={() => go("home")}>
           <span className="logo">AE</span>
-          <span><b>AI Engineering</b><small>Workshop · ADLC stages</small></span>
+          <span><b>AI Engineering</b><small>Practice hub · Build → Test → Ship</small></span>
         </button>
         <button className="search-btn" onClick={() => setPalette(true)}>Search <kbd>⌘K</kbd></button>
-        <nav>
+        <nav aria-label="Subjects">
           <div className="nav-track" style={{ ["--track" as any]: "var(--c-ops)" }}>
             <div className="nav-track-head"><span className="track-dot" />Hub</div>
-            <button className={`nav-item ${route === "home" ? "active" : ""}`} onClick={() => go("home")}>Subjects</button>
+            <button className={`nav-item ${route === "home" ? "active" : ""}`} onClick={() => go("home")}>Home</button>
             <button className={`nav-item ${route === "path" ? "active" : ""}`} onClick={() => go("path")}>Guided path</button>
-            <button className={`nav-item ${route === "resources" ? "active" : ""}`} onClick={() => go("resources")}>{RESOURCE_COUNT} resources</button>
+            <button className={`nav-item ${route === "resources" ? "active" : ""}`} onClick={() => go("resources")}>Library</button>
           </div>
-          {CATALOG_GROUPS.map((g) => (
+          {coreGroups.map((g) => (
             <div key={g.id} className="nav-track" style={{ ["--track" as any]: g.color }}>
               <div className="nav-track-head">
                 <span className="track-dot" />
                 {g.label}
               </div>
-              {g.subjectIds.map((tid) => {
-                const t = subjectById(tid);
-                if (!t) return null;
-                if (t.id === "review") {
-                  const reviewLessons = LESSONS.filter((l) => l.track === "review");
-                  return (
-                    <div key={t.id} className="nav-subject-block">
-                      <button
-                        className={`nav-item ${route === "review" ? "active" : ""} ${leftOff === "review" ? "nav-leftoff" : ""}`}
-                        onClick={() => go("review")}
-                      >
-                        {leftOff === "review" && <span className="nav-pin" title="Left off here">▸</span>}
-                        Interview drill
-                        <small className="nav-lesson-count">{stats.drill.done}/{stats.drill.total}</small>
-                      </button>
-                      {reviewLessons.map((l) => {
-                        const isLeft = leftOff === l.id;
-                        const isDone = done(l.id);
-                        const isVisited = visited(l.id);
-                        return (
-                          <button
-                            key={l.id}
-                            className={`nav-item nav-lesson ${route === l.id ? "active" : ""} ${isDone ? "done" : ""} ${isVisited && !isDone ? "visited" : ""} ${isLeft ? "nav-leftoff" : ""}`}
-                            onClick={() => go(l.id)}
-                          >
-                            <span
-                              className={`nav-check ${isDone ? "is-done" : isVisited ? "is-visited" : ""}`}
-                              aria-hidden
-                            >
-                              {isDone ? "✓" : isLeft ? "▸" : isVisited ? "·" : ""}
-                            </span>
-                            {l.title}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  );
-                }
-                const onSubject = subjectId === t.id || LESSONS.some((l) => l.track === t.id && l.id === route);
-                const sub = stats.bySubject[t.id]?.lessons ?? { done: 0, total: 0, pct: 0 };
-                const complete = sub.total > 0 && sub.done === sub.total;
-                const subjectLeftOff = leftOff === `subject/${t.id}`;
-                return (
-                  <div key={t.id} className="nav-subject-block">
-                    <button
-                      className={`nav-item nav-subject ${onSubject ? "active" : ""} ${complete ? "nav-complete" : ""} ${subjectLeftOff ? "nav-leftoff" : ""}`}
-                      onClick={() => go(`subject/${t.id}`)}
-                    >
-                      <span className="nav-subject-main">
-                        <span className="nav-subject-label">
-                          {subjectLeftOff && <span className="nav-pin" title="Left off here">▸</span>}
-                          {t.label}
-                          {t.elective && <small className="nav-elective">opt</small>}
-                        </span>
-                        <span className="nav-subject-meter" aria-hidden>
-                          <i style={{ width: `${sub.pct}%` }} />
-                        </span>
-                      </span>
-                      <small className="nav-lesson-count">{sub.done}/{sub.total}</small>
-                    </button>
-                    {LESSONS.filter((l) => l.track === t.id).map((l) => {
-                      const isLeft = leftOff === l.id;
-                      const isDone = done(l.id);
-                      const isVisited = visited(l.id);
-                      return (
-                        <button
-                          key={l.id}
-                          className={`nav-item nav-lesson ${route === l.id ? "active" : ""} ${isDone ? "done" : ""} ${isVisited && !isDone ? "visited" : ""} ${isLeft ? "nav-leftoff" : ""}`}
-                          onClick={() => go(l.id)}
-                        >
-                          <span
-                            className={`nav-check ${isDone ? "is-done" : isVisited ? "is-visited" : ""}`}
-                            aria-hidden
-                          >
-                            {isDone ? "✓" : isLeft ? "▸" : isVisited ? "·" : ""}
-                          </span>
-                          {l.title}
-                        </button>
-                      );
-                    })}
-                  </div>
-                );
-              })}
+              {renderNavSubjects(g)}
             </div>
           ))}
+          <details className="nav-elective-drawer">
+            <summary className="nav-track-head nav-elective-summary">
+              <span className="track-dot" style={{ background: "var(--accent)" }} />
+              Optional electives
+            </summary>
+            {electiveGroups.map((g) => (
+              <div key={g.id} className="nav-track" style={{ ["--track" as any]: g.color }}>
+                <div className="nav-track-head">
+                  <span className="track-dot" />
+                  {g.label}
+                </div>
+                {renderNavSubjects(g)}
+              </div>
+            ))}
+          </details>
         </nav>
         <div className="sidebar-foot">
           <div className="side-progress" tabIndex={0} aria-label="Progress details">
             <div className="side-progress-head">
-              <span>Progress</span>
+              <span>Lessons</span>
               <span className="side-progress-frac">{stats.lessons.done}/{stats.lessons.total}</span>
             </div>
             <div className="meter meter-lg"><i style={{ width: `${stats.lessons.pct}%` }} /></div>
             <div className="side-pop" role="group" aria-label="Progress breakdown">
-              <div className="side-progress-meta">
-                quiz {stats.quiz.done}/{stats.quiz.total}
-                <span aria-hidden>·</span>
-                drill {stats.drill.done}/{stats.drill.total}
-              </div>
+              {(stats.quiz.done > 0 || stats.drill.done > 0) && (
+                <div className="side-progress-meta">
+                  {stats.quiz.done > 0 && <span>quiz {stats.quiz.done}/{stats.quiz.total}</span>}
+                  {stats.quiz.done > 0 && stats.drill.done > 0 && <span aria-hidden>·</span>}
+                  {stats.drill.done > 0 && <span>drill nailed {stats.drill.done}/{stats.drill.total}</span>}
+                </div>
+              )}
               <div className="side-stage-meters">
-                {stats.byGroup.filter((g) => g.lessons.total > 0).map((g) => (
+                {stats.byGroup.filter((g) => g.lessons.total > 0 && !ELECTIVE_NAV.has(g.id)).map((g) => (
                   <button
                     key={g.id}
                     type="button"
@@ -219,27 +263,33 @@ export function App() {
               </button>
             ) : <span className="side-actions-spacer" />}
             <SyncPanel />
-            <button
-              type="button"
-              className="icon-btn"
-              onClick={() => setTheme(theme === "light" ? "system" : theme === "system" ? "dark" : "light")}
-              title={`Theme: ${theme === "system" ? "auto" : theme} (click to change)`}
-              aria-label={`Theme: ${theme === "system" ? "auto" : theme}. Click to change.`}
-            >
-              {theme === "light" ? (
-                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" /></svg>
-              ) : theme === "dark" ? (
-                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" /></svg>
-              ) : (
-                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="9" /><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor" /></svg>
-              )}
-            </button>
           </div>
+          <div className="theme-cycle" role="group" aria-label="Theme">
+            {([
+              ["light", "Light"],
+              ["system", "Auto"],
+              ["dark", "Dark"],
+            ] as const).map(([id, label]) => (
+              <button
+                key={id}
+                type="button"
+                className={`theme-seg${theme === id ? " on" : ""}`}
+                onClick={() => setTheme(id)}
+                aria-pressed={theme === id}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <button type="button" className="help-hint" onClick={() => setHelpOpen(true)}>
+            Shortcuts <kbd>?</kbd>
+          </button>
         </div>
       </aside>
       {navOpen && <div className="scrim" onClick={() => setNavOpen(false)} />}
 
-      <main className="main">
+      <main className="main" id="main">
+        <a className="skip-link" href="#main">Skip to content</a>
         <div className="topbar">
           <button className="menu" onClick={() => setNavOpen(true)} aria-label="Open navigation">☰</button>
           <button className="brand-mini" onClick={() => go("home")}><b>AI Engineering</b></button>
@@ -252,11 +302,45 @@ export function App() {
         {subjectId && <SubjectPage trackId={subjectId} go={go} />}
         {lesson && <LessonPage lesson={lesson} go={go} />}
         {route !== "home" && route !== "path" && route !== "resources" && route !== "review" && !subjectId && !lesson && (
-          <div className="card"><p>Page not found.</p><button className="btn" onClick={() => go("home")}>Home</button></div>
+          <div className="card">
+            <h1>Page not found</h1>
+            <p className="muted">No match for <code>#{route || "home"}</code>. Search with ⌘K, resume where you left off, or return home.</p>
+            <div className="row-gap">
+              <button className="btn btn-primary" onClick={() => go("home")}>Home</button>
+              <button className="btn" onClick={() => setPalette(true)}>Search</button>
+              {leftOff && leftOff !== route && (
+                <button className="btn" onClick={() => go(leftOff)}>Resume</button>
+              )}
+            </div>
+          </div>
+        )}
+        {nextContinue && route !== nextContinue.id && (
+          <div className="mobile-continue">
+            <button className="btn btn-primary" onClick={() => go(nextContinue.id)}>
+              {stats.lessons.done ? "Continue" : "Start"}: {nextContinue.title} →
+            </button>
+          </div>
         )}
       </main>
 
       {palette && <Palette onClose={() => setPalette(false)} go={(id) => { setPalette(false); go(id); }} />}
+      {helpOpen && (
+        <div className="palette-scrim" onClick={() => setHelpOpen(false)} role="presentation">
+          <div className="help-sheet" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Keyboard shortcuts">
+            <h2>Shortcuts</h2>
+            <ul className="help-list">
+              <li><kbd>⌘K</kbd> / <kbd>Ctrl K</kbd> Search</li>
+              <li><kbd>?</kbd> This help</li>
+              <li><kbd>Esc</kbd> Close overlays</li>
+              <li><kbd>g</kbd> then <kbd>h</kbd> Home</li>
+              <li><kbd>g</kbd> then <kbd>p</kbd> Guided path</li>
+              <li><kbd>g</kbd> then <kbd>l</kbd> Library</li>
+              <li><kbd>g</kbd> then <kbd>r</kbd> Resume left-off</li>
+            </ul>
+            <button className="btn" onClick={() => setHelpOpen(false)}>Close</button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -432,7 +516,12 @@ function Palette({ onClose, go }: { onClose: () => void; go: (id: string) => voi
               )}
             </li>
           ))}
-          {items.length === 0 && <li className="muted">No matches</li>}
+          {items.length === 0 && (
+            <li className="muted">
+              No matches. Try a subject name, or{" "}
+              <button type="button" className="btn btn-ghost" onClick={() => { onClose(); go("home"); }}>browse Home</button>
+            </li>
+          )}
         </ul>
       </div>
     </div>

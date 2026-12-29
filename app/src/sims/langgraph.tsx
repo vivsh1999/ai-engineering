@@ -133,7 +133,7 @@ export const reception: SimDef = {
     { label: "Unknown caller", input: { messages: [msg("human", "Need a plumber, my number is 555-777-1234, zip 75201")] } },
   ],
   experiments: [
-    { id: "skipCrm", label: "Bad model: skips the CRM lookup", effect: "Slots are offered to someone we never identified. A trajectory eval (stage 10) should catch this." },
+    { id: "skipCrm", label: "Bad model: skips the CRM lookup", effect: "Slots are offered to someone we never identified. A trajectory eval (see the evaluation lesson) should catch this." },
     { id: "noLoop", label: "Bug: no tools → llm edge", effect: "The run ends right after the tool runs: the customer never gets an answer." },
     { id: "noReducer", label: "Bug: messages without a reducer", effect: "Each update replaces the history, so the model loses the conversation." },
   ],

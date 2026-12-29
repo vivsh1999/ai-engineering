@@ -248,7 +248,7 @@ Cost engineering is product engineering: measure $/successful task, not only $/1
       },
     ],
     practice: [
-      "List three changes that would improve cache hit rate on your invoice agent.",
+      "An invoice-reading agent sends the same instructions and tool list on every call. List three changes that would improve its cache hit rate.",
       "Design a cascade: Haiku-class extract → Sonnet-class act → frontier only on escalate.",
       "Compute rough $/task if tool results shrink 4×.",
     ],
@@ -309,7 +309,7 @@ Still track **$/successful task**. Disagg is optional for tiny chats; class-awar
       },
     ],
     practice: [
-      "Run long_prefill with coupled vs disagg notes from the gym.",
+      "Run the “Long prompt + short answer” preset with and without “Coupled P+D on one pool” and compare the notes.",
       "Sketch a recipe: main→mid, explore-subagent→small, compact→summarizer.",
       "List one log field you’d store per call: model id + request class.",
     ],

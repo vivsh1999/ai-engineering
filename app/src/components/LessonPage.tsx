@@ -19,6 +19,19 @@ const WIDGETS: Record<string, { title: string; el: () => JSX.Element }> = {
   statements: { title: "pg_stat_statements: what to fix first", el: () => <StatStatements /> },
 };
 
+const REPO_URL = "https://github.com/vivsh1999/ai-engineering";
+const REPO_PATH = /\b(agents|examples|pg|ci)\/|\.sql\b/;
+
+/** Says where the files named in code tabs and practice tasks come from. */
+function RepoNote() {
+  return (
+    <p className="muted small repo-note">
+      File names here refer to the course’s public code: <a href={REPO_URL} target="_blank" rel="noreferrer">vivsh1999/ai-engineering</a>.
+      Clone it to run them: <code>git clone {REPO_URL}.git</code>. The simulator and quiz need no setup.
+    </p>
+  );
+}
+
 export function LessonPage({ lesson, go }: { lesson: Lesson; go: (id: string) => void }) {
   const { lesson: get, setLesson } = useProgress();
   const p = get(lesson.id);
@@ -51,12 +64,13 @@ export function LessonPage({ lesson, go }: { lesson: Lesson; go: (id: string) =>
       <header className="lesson-head" style={{ ["--track" as any]: track.color }}>
         <div className="crumbs">
           <span className="track-dot" /> {track.label}
-          {track.elective ? " · elective" : lesson.dayLabel ? ` · ${lesson.dayLabel}` : lesson.day > 0 ? ` · Day ${lesson.day}` : ""}
+          {track.elective ? <span className="bay-stamp bay-stamp-open" style={{ marginLeft: 4 }}>Optional</span> : null}
+          {lesson.dayLabel ? ` · ${lesson.dayLabel}` : lesson.day > 0 ? ` · Day ${lesson.day}` : ""}
           {" · "}~{lesson.minutes} min
           <button className="btn btn-ghost small" style={{ marginLeft: 8 }} onClick={() => go(`subject/${lesson.track}`)}>Subject hub</button>
         </div>
         <h1>{lesson.title}</h1>
-        <p className="scenario"><span>Scenario</span>{lesson.scenario}</p>
+        <p className="scenario"><span>Scenario</span><span className="scenario-text"><Inline text={lesson.scenario} /></span></p>
         <div className="lesson-stats">
           <span>Quiz {quizScore}/{lesson.quiz.length}</span>
           <span>Practice {tasksDone}/{lesson.practice.length}</span>
@@ -106,8 +120,8 @@ export function LessonPage({ lesson, go }: { lesson: Lesson; go: (id: string) =>
 
       {lesson.code && (
         <section id="code" className="card card-wide">
-          <h2>Runnable code</h2>
-          <p className="muted small">These are the actual files in your project, verified to run. Python first, TypeScript alongside.</p>
+          <h2><span className="isee">Enable</span> Runnable code</h2>
+          <RepoNote />
           <CodeTabs files={lesson.code} />
         </section>
       )}
@@ -124,7 +138,7 @@ export function LessonPage({ lesson, go }: { lesson: Lesson; go: (id: string) =>
                   const state = chosen === undefined ? "" : j === q.answer ? "right" : j === chosen ? "wrong" : "dim";
                   return (
                     <button key={j} className={`quiz-opt ${state}`} onClick={() => setLesson(lesson.id, { quiz: { ...p.quiz, [i]: j } })}>
-                      <Inline text={o} />
+                      <Inline text={o} terms={false} />
                     </button>
                   );
                 })}
@@ -137,7 +151,8 @@ export function LessonPage({ lesson, go }: { lesson: Lesson; go: (id: string) =>
       </section>
 
       <section id="practice" className="card">
-        <h2>Practice</h2>
+        <h2><span className="isee">Enable</span> Practice</h2>
+        {[...lesson.practice, lesson.stretch ?? ""].some((t) => REPO_PATH.test(t)) && <RepoNote />}
         <ul className="tasks">
           {lesson.practice.map((t, i) => (
             <li key={i}>

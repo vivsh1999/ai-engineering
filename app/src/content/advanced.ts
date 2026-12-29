@@ -85,7 +85,7 @@ Frameworks help — but start from the primitives. Don’t let abstraction hide 
     practice: [
       "Run each preset once; write the pattern name beside it.",
       "Toggle “Force agent for every preset” and note token jump.",
-      "Map your invoice project: which nodes are workflow vs agent?",
+      "Take this example: an AI reads an invoice → code checks it against the purchase order → a person approves big or broken ones → code records the payment once. Label each step as plain code, a single model call, or an agent. (You build this in the LangGraph invoice lesson.)",
     ],
     interview: [
       { q: "What’s the difference between a workflow and an agent?", a: "In a workflow, my code owns the control flow — chaining, routing, parallel fans, orchestrator plans, evaluator loops. In an agent, the model chooses tools turn by turn. I use workflows when the path is knowable; agents when the path isn’t. Both need gates, budgets and evals." },
@@ -116,7 +116,7 @@ Stack layers (learn this vocabulary):
 
 | Layer | Role | Example |
 | --- | --- | --- |
-| **Framework** | models, tools, agent loop abstractions | LangChain \`createAgent\` |
+| **Framework** | models, tools, agent loop abstractions | LangChain \`createAgent\`; LlamaIndex for RAG index/query |
 | **Runtime** | durable state, HITL, streaming | LangGraph |
 | **Harness** | batteries for long-running work | middleware, tools, HITL packs |
 | **Platform** | trace, eval, deploy, monitor | tracing + frozen CI gates |
@@ -180,7 +180,7 @@ if __name__ == "__main__":
     quiz: [
       { q: "When does the bare loop stop?", options: ["After one tool call", "When the model returns no tool_calls", "When the user types stop", "After exactly 6 steps always"], answer: 1, why: "Same rule as createAgent — tools are optional each turn." },
       { q: "Why keep a max_steps guard?", options: ["Fashion", "Models can loop forever on tools", "Postgres requires it", "It speeds up the GPU"], answer: 1, why: "Production always needs a hard stop." },
-      { q: "createAgent is…", options: ["A different paradigm", "A packaged LangGraph tool loop with middleware", "Only for Python", "Incompatible with HITL"], answer: 1, why: "Day 3 makes this concrete in the simulator." },
+      { q: "createAgent is…", options: ["A different paradigm", "A packaged LangGraph tool loop with middleware", "Only for Python", "Incompatible with HITL"], answer: 1, why: "The LangChain agent-loop lesson makes this concrete in the simulator." },
     ],
     practice: [
       "Run examples/python/12_bare_agent_loop.py and sketch the message list on paper.",
@@ -243,6 +243,166 @@ The simulator is a **RAG failure gym**: break groundedness and citations one tog
     ],
   },
   {
+    id: "rag-li", track: "rag", day: 0, minutes: 55,
+    title: "LlamaIndex map: Document → QueryEngine",
+    scenario: "Interviewers ask which stack you’d use for a help-centre RAG — and what LlamaIndex’s pieces are called.",
+    intro: `You already know retrieve → generate → cite (\`rag-1\`). **LlamaIndex** is the data/RAG toolkit that names those stages:
+
+| Piece | Role |
+| --- | --- |
+| **Document** | One source unit (file, page, row) + metadata |
+| **Node** | A chunk you embed and retrieve |
+| **Index** | Structure over nodes — usually \`VectorStoreIndex\` |
+| **Retriever** | Query → ranked \`NodeWithScore\` list |
+| **QueryEngine** | Retriever + response synthesis (+ citations via source nodes) |
+
+**LlamaParse** is the document parser for messy PDFs/tables/scans — use it when naive loaders trash layout. **Workflows** are LlamaIndex’s event-driven step runtime for agents; prefer **LangGraph** when you need durable checkpoints, HITL interrupts, and production path evals (this hub’s Build track).
+
+Pick by job: LlamaIndex when the hard problem is indexing/retrieval quality; LangChain/LangGraph when the hard problem is tool loops, middleware, and durable agency. Same least-agency rule — don’t wrap a FAQ in an agent Workflow until hybrid retrieval is healthy (\`rag-2\`, \`rag-3\`).
+
+The sketch below mirrors the API with a fake index — no \`llama-index\` install, no API key.`,
+    goals: [
+      "Map Document → Node → Index → Retriever → QueryEngine onto retrieve → generate → cite",
+      "Say when LlamaParse earns its keep vs a plain file loader",
+      "Pick LlamaIndex vs LangGraph by job (RAG index vs durable agent runtime)",
+    ],
+    pitfalls: [
+      "Treating LlamaIndex as a LangGraph replacement for HITL/checkpoints",
+      "Skipping chunk/index quality and jumping to Workflows/agents",
+      "Memorising package names without the Document/Node/QueryEngine map",
+    ],
+    code: [
+      {
+        label: "LlamaIndex vocabulary sketch", lang: "python", path: "examples/python/13_llamaindex_vocab.py",
+        code: `#!/usr/bin/env python3
+"""LlamaIndex-shaped RAG vocabulary — fake index, no llama-index install, no API key."""
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+
+
+@dataclass
+class Document:
+    text: str
+    metadata: dict = field(default_factory=dict)
+
+
+@dataclass
+class Node:
+    text: str
+    doc_id: str
+    score: float = 0.0
+
+
+class FakeVectorIndex:
+    """Stand-in for VectorStoreIndex: store nodes, retrieve by keyword overlap."""
+
+    def __init__(self, docs: list[Document]) -> None:
+        self.nodes: list[Node] = []
+        for i, d in enumerate(docs):
+            # Real LlamaIndex splits Documents into Nodes; we keep one node per doc.
+            self.nodes.append(Node(text=d.text, doc_id=d.metadata.get("id", str(i))))
+
+    def as_retriever(self, top_k: int = 2):
+        nodes = self.nodes
+        k = top_k
+        stop = {"a", "an", "the", "is", "are", "what", "does", "of", "to", "for", "in"}
+
+        def tokens(s: str) -> set[str]:
+            return {w for w in s.lower().split() if w not in stop and len(w) > 2}
+
+        def score_node(query: str, text: str) -> float:
+            # Substring match so "refund" hits "Refunds" — fake dense search, not BM25.
+            body = text.lower()
+            return float(sum(1 for w in tokens(query) if w in body))
+
+        def retrieve(query: str) -> list[Node]:
+            ranked = sorted(nodes, key=lambda n: score_node(query, n.text), reverse=True)
+            out = []
+            for n in ranked[:k]:
+                hit = Node(text=n.text, doc_id=n.doc_id, score=score_node(query, n.text))
+                out.append(hit)
+            return out
+
+        return retrieve
+
+    def as_query_engine(self, top_k: int = 2):
+        retrieve = self.as_retriever(top_k=top_k)
+
+        def query(q: str) -> dict:
+            hits = retrieve(q)
+            if not hits or hits[0].score == 0:
+                return {"answer": "I don't know — nothing retrieved.", "source_nodes": []}
+            # Response synthesiser (fake): answer only from top hit, cite doc_id.
+            top = hits[0]
+            return {
+                "answer": f"From [{top.doc_id}]: {top.text}",
+                "source_nodes": [{"doc_id": n.doc_id, "score": n.score} for n in hits if n.score > 0],
+            }
+
+        return query
+
+
+if __name__ == "__main__":
+    import json
+
+    docs = [
+        Document(text="Refunds are available within 14 days of purchase.", metadata={"id": "policy-refund"}),
+        Document(text="Enterprise plans include SSO and audit logs.", metadata={"id": "plan-ent"}),
+        Document(text="Error 5042 means the payment gateway timed out.", metadata={"id": "err-5042"}),
+    ]
+    engine = FakeVectorIndex(docs).as_query_engine(top_k=2)
+    print(json.dumps(engine("What is the refund window?"), indent=2))
+    print(json.dumps(engine("What does error 5042 mean?"), indent=2))
+`,
+        run: "python examples/python/13_llamaindex_vocab.py",
+      },
+    ],
+    quiz: [
+      {
+        q: "In LlamaIndex, the unit you usually embed and retrieve is a…",
+        options: ["Document only", "Node (chunk)", "Workflow step", "LangGraph checkpoint"],
+        answer: 1,
+        why: "Documents split into Nodes; the Index stores and retrieves Nodes.",
+      },
+      {
+        q: "QueryEngine is closest to…",
+        options: ["A Postgres vacuum", "Retriever + response synthesis (answer + source nodes)", "Only an embedding model", "A CI gate"],
+        answer: 1,
+        why: "Retriever finds nodes; synthesiser answers and keeps source_nodes for citations.",
+      },
+      {
+        q: "Messy multi-column PDF with tables — first reach for?",
+        options: ["Bigger createAgent", "LlamaParse (layout-aware parse)", "Disable hybrid search", "Drop citations"],
+        answer: 1,
+        why: "Parsing quality is upstream of the index.",
+      },
+      {
+        q: "Durable HITL interrupt + Postgres checkpointer — prefer?",
+        options: ["LlamaIndex QueryEngine alone", "LangGraph runtime", "Only LlamaParse", "Arena rank"],
+        answer: 1,
+        why: "LlamaIndex shines at RAG index; LangGraph owns durable agency in this hub.",
+      },
+    ],
+    practice: [
+      "Run examples/python/13_llamaindex_vocab.py; map each class to retrieve → generate → cite.",
+      "Add a fourth Document and a query that should refuse (empty retrieval).",
+      "Write one sentence: when you’d pick LlamaIndex vs LangGraph for your last project idea.",
+    ],
+    interview: [
+      {
+        q: "When do you pick LlamaIndex vs LangChain/LangGraph?",
+        a: "LlamaIndex when the hard problem is document ingestion, indexing, and retrieval quality — Document/Node/Index/QueryEngine, plus LlamaParse for messy PDFs. LangChain createAgent / LangGraph when I need a tool loop with middleware, durable checkpoints, interrupts, and path evals. Same pipeline either way: retrieve → generate → cite first; don’t add Workflows or agents until hybrid retrieval metrics are healthy.",
+      },
+    ],
+    resources: [
+      { label: "LlamaIndex Understanding", href: "https://developers.llamaindex.ai/python/framework/understanding/" },
+      { label: "LlamaParse docs", href: "https://developers.llamaindex.ai/llamaparse/" },
+      { label: "DeepLearning.AI Advanced RAG", href: "https://www.deeplearning.ai/courses/building-evaluating-advanced-rag" },
+      { label: "DL.AI Agentic RAG with LlamaIndex", href: "https://www.deeplearning.ai/courses/building-agentic-rag-with-llamaindex" },
+    ],
+  },
+  {
     id: "rag-2", track: "rag", day: 12, minutes: 90,
     title: "Hybrid retrieval and failure diagnosis",
     scenario: "Keyword queries (“error 5042”) miss in pure vector search; users say “it makes stuff up.”",
@@ -285,6 +445,8 @@ Use the gym's wrong top-k / stale / hallucinate toggles as your debugging checkl
     resources: [
       { label: "Use The Index, Luke mindset for RAG evals", href: "https://docs.ragas.io/en/stable/concepts/metrics/available_metrics/" },
       { label: "Anthropic contextual retrieval", href: "https://www.anthropic.com/news/contextual-retrieval" },
+      { label: "LlamaIndex Understanding (sentence window / auto-merge)", href: "https://developers.llamaindex.ai/python/framework/understanding/" },
+      { label: "DeepLearning.AI Advanced RAG", href: "https://www.deeplearning.ai/courses/building-evaluating-advanced-rag" },
     ],
   },
   {
@@ -301,7 +463,7 @@ Use it when:
 
 Don't use it when a hybrid search + good prompt already hits your eval bar — least agency still applies.
 
-Wire acceptance tests: max retrieval rounds, citation required, refuse if grades are low. That is the same eval discipline as LangGraph stage 10.`,
+Wire acceptance tests: max retrieval rounds, citation required, refuse if grades are low. That is the same eval discipline as the LangGraph evaluation and debugging lesson.`,
     goals: [
       "List failure modes that justify a retrieval loop",
       "Bound agentic RAG with an iteration cap and refusal path",
@@ -321,7 +483,7 @@ Wire acceptance tests: max retrieval rounds, citation required, refuse if grades
     practice: [
       "Write a 5-node sketch: rewrite → retrieve → grade → answer|refuse.",
       "Add a maxRounds=3 invariant as a test name.",
-      "Compare cost of agentic RAG vs one-shot for your FAQ preset in the agency sim.",
+      "Compare the cost of agentic RAG with one-shot retrieval for an FAQ question, using the FAQ preset in the Least agency lesson’s simulator.",
     ],
     interview: [
       { q: "How is agentic RAG different from a generic agent?", a: "The action space is retrieval-centric: query rewrite, fetch, grade, cite, refuse. I still enforce least agency, iteration caps, and groundedness metrics. A generic agent with web browse and code exec is a larger security and eval problem." },
@@ -424,8 +586,8 @@ CI catches regressions; production monitoring catches new failures that feed the
     ],
     practice: [
       "Run all three presets in trajectory mode; note which asserts fail.",
-      "Run node ci/eval-gate.mjs from the repo root.",
-      "Add one new golden case name from your error-analysis taxonomy.",
+      "Run node ci/eval-gate.mjs from the top folder of the course repo.",
+      "Name one new golden case for a failure type you found in the Error analysis lesson’s taxonomy.",
     ],
     interview: [
       { q: "How do you know your agent still works after a prompt change?", a: "Frozen offline suite in CI: trajectory asserts for routes and tools, plus a small labelled outcome set from error analysis. Prompt/graph PRs can't merge red. Online, I sample production traces into annotation queues and promote new failures into the suite. I don't rely on polite prose or an uncalibrated judge alone." },
@@ -476,7 +638,7 @@ Security is not a slide — it's experiments that turn red. Optional outside rea
     practice: [
       "Reproduce export_all_customers via the indirect injection preset.",
       "Enable allowlist + hierarchy; confirm Blocked updates.",
-      "Map two agentic risks from this lesson to controls in your invoice/triage projects.",
+      "Picture two agents: one handles support tickets and can issue refunds, one reads supplier invoices and records payments. Pick two risks from this lesson and name the control that blocks each.",
     ],
     interview: [
       { q: "How do you harden a tool-calling agent?", a: "Authz from the app, not the model; tool allowlists; HITL on irreversible actions; treat retrieved text and memory as untrusted; instruction hierarchy; scrub tool I/O; log and eval for injection cases in CI. I can demo an indirect injection and the control that stops it." },

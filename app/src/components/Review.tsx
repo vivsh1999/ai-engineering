@@ -27,6 +27,7 @@ const QUESTIONS: { q: string; lesson: string; points: string[] }[] = [
   { q: "Where do you put side effects relative to interrupt()?", lesson: "lg-6", points: ["No side effects before interrupt()", "Paused node re-runs from the start", "Resume value comes back from interrupt()", "Checkpointer required"] },
   { q: "How do you stop a supervisor multi-agent from looping forever?", lesson: "lg-9", points: ["Explicit stop when specialist already answered", "Command(goto, update) for handoffs", "Recursion limit is a safety net, not the stop", "Compare handoffs vs tool-calling subagents"] },
   { q: "How do you diagnose hybrid retrieval failures?", lesson: "rag-2", points: ["Split lexical vs dense failures", "Gold chunk ids per query", "Rerank after fuse", "Frozen eval queries across slices"] },
+  { q: "When do you pick LlamaIndex vs LangChain/LangGraph?", lesson: "rag-li", points: ["LlamaIndex: Document/Node/Index/QueryEngine + LlamaParse", "Hard problem is ingestion/retrieval quality → LlamaIndex", "Hard problem is tool loops, checkpoints, HITL → LangGraph", "Don’t add Workflows/agents until hybrid retrieval is healthy"] },
   { q: "How do you run tenant-scoped semantic search in Postgres?", lesson: "pg-14", points: ["pgvector + prefer HNSW", "Filtered ANN needs iterative scans", "Freeze recall@k", "Re-measure when changing ef_search"] },
   { q: "What are System One models (Jev / Clairic / Clef)?", lesson: "models-2", points: ["No free-text generation — typed schema in, typed answers out", "Clairic extracts fields with confidence/p_null", "Jev/Clef decide Choice/Score/Noul with probabilities", "Pipeline: extract → decide → LLM for words; HITL on low confidence"] },
   { q: "How do Agent Skills relate to MCP?", lesson: "mcp-2", points: ["Skills = procedures (SKILL.md); MCP tools = capabilities", "Progressive list→get loading", "MCP Skills extension can serve versioned skill:// resources", "Verify digests; treat skill text as untrusted"] },
@@ -78,12 +79,13 @@ export function Review({ go }: { go: (id: string) => void }) {
   return (
     <div className="review">
       <header className="lesson-head" style={{ ["--track" as any]: "var(--c-rv)" }}>
-        <div className="crumbs"><span className="track-dot" /> Day 16 · Interview review</div>
-        <h1>Answer each aloud in under two minutes</h1>
-        <p className="scenario"><span>How</span>Pick a question, start the timer, answer out loud using your own lab runs, then compare with the outline and rate yourself honestly.</p>
+        <div className="crumbs"><span className="track-dot" /> Assessment · Interview drill</div>
+        <h1>Interview drill</h1>
+        <p className="scenario"><span>How</span>Pick a question, start the timer, answer out loud using your own lab runs, then compare with the outline and rate yourself honestly. Aim for under two minutes.</p>
         <div className="lesson-stats">
-          <button className="btn" onClick={() => go("review-1")}>Prep lesson: four-part structure →</button>
+          <button className="btn btn-primary" onClick={() => go("review-1")}>Prep lesson: four-part structure →</button>
           <button className="btn" onClick={() => go("path")}>Guided path day 16</button>
+          <button className="btn" onClick={() => go("home")}>← Home</button>
         </div>
       </header>
 
@@ -127,11 +129,10 @@ export function Review({ go }: { go: (id: string) => void }) {
       </div>
 
       <section className="card">
-        <h2>Applications</h2>
+        <h2>Using this in job applications</h2>
         <ul className="tasks plain">
-          <li><b>InterviewSparrow</b>: apply after day 8 with both projects on GitHub. The posting asks for LangChain or LangGraph shipped to real users, so call these practice projects and describe your direct LLM API work as the production experience.</li>
-          <li><b>Enveritas</b>: before day 9, confirm the role is open and that you can meet its 7+ years and 10am to 2pm ET hours. The lab is a start on advanced PostgreSQL, not proof of it; bring a real tuning case from your own work if you have one.</li>
-          <li><b>Evals</b>: new ground for you. Study stage 10, and don't describe it as experience. Supabase and Cloudflare postings both ask for it.</li>
+          <li>Call the course builds <b>practice projects</b>. Only describe something as production experience if real users depended on it.</li>
+          <li>Read each posting's requirements against what you actually ran here, and bring a real example from your own work where you have one.</li>
         </ul>
       </section>
 

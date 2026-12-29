@@ -123,11 +123,11 @@ def get_db():
     ],
     quiz: [
       { q: "Depends is closest to…", options: ["CSS modules", "Express middleware / req locals, but typed into the handler", "Mongo indexes", "Vacuum"], answer: 1, why: "Injection into the route." },
-      { q: "Missing auth Depends should…", options: ["Continue anonymously always", "Fail closed (401)", "Drop the table", "Raise temperature"], answer: 1, why: "Toggle skipAuth in the gym." },
+      { q: "Missing auth Depends should…", options: ["Continue anonymously always", "Fail closed (401)", "Drop the table", "Raise temperature"], answer: 1, why: "Turn on “Skip auth Depends” in the gym." },
       { q: "Why yield in get_db?", options: ["Style only", "Setup/teardown of the session around the request", "Faster JSON", "Required by Postgres"], answer: 1, why: "Resource lifecycle." },
     ],
     practice: [
-      "Fail the gym with skipAuth and skipDb once each.",
+      "Fail the gym once with “Skip auth Depends” and once with “Skip DB Depends”.",
       "Write a Depends that requires role=editor for POST.",
       "List two values you’d inject on every authenticated route.",
     ],
@@ -184,12 +184,12 @@ class OrderOut(BaseModel):
       },
     ],
     quiz: [
-      { q: "Invalid email on a Pydantic body usually becomes…", options: ["200 with nulls", "422 with field errors", "Silent drop", "CORS error only"], answer: 1, why: "Toggle badEmail." },
+      { q: "Invalid email on a Pydantic body usually becomes…", options: ["200 with nulls", "422 with field errors", "Silent drop", "CORS error only"], answer: 1, why: "Turn on “Invalid email string” in the gym." },
       { q: "Closest Zod cousin to OrderCreate?", options: ["z.any()", "z.object({...})", "mongoose.connect", "EXPLAIN"], answer: 1, why: "Structured schema." },
       { q: "Tenant id on create body from the client?", options: ["Always fine", "Prefer auth/Depends context — don’t trust the body", "Required by FastAPI", "Store in CSS"], answer: 1, why: "Same rule as Express." },
     ],
     practice: [
-      "Break the gym with badEmail and missingTotal; read the error list.",
+      "Turn on “Invalid email string” and “Omit required total”; read the error list.",
       "Sketch OrderPatch with optional fields only.",
       "Name one field that must never come from the client.",
     ],
@@ -314,12 +314,12 @@ def health():
       },
     ],
     quiz: [
-      { q: "Missing bearer on /me should…", options: ["200 anonymous", "401", "302 to Mongo", "Skip OpenAPI"], answer: 1, why: "Toggle noToken." },
+      { q: "Missing bearer on /me should…", options: ["200 anonymous", "401", "302 to Mongo", "Skip OpenAPI"], answer: 1, why: "Turn on “Omit Authorization header” in the gym." },
       { q: "Passport-JWT maps best to…", options: ["VACUUM", "HTTPBearer + Depends(get_current_user)", "CSS modules", "Arena"], answer: 1, why: "Security dependency chain." },
       { q: "Decode without verify is…", options: ["Fine in prod", "Unsafe — treat as forged", "Required by Pydantic", "Faster EXPLAIN"], answer: 1, why: "Same JWT rule as Node." },
     ],
     practice: [
-      "Fail the gym with noToken, badSig, and expired once each.",
+      "Fail the gym once each with “Omit Authorization header”, “Tampered JWT signature” and “Expired token”.",
       "Mark which routes in your sketch are public.",
       "Write where the signing secret lives (env / KMS) — not in code.",
     ],

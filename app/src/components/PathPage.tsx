@@ -17,7 +17,7 @@ export function PathPage({ go }: { go: (id: string) => void }) {
         <h1>16-day guided path</h1>
         <p className="scenario">
           <span>Note</span>
-          Follow this only if you want a sequence. Prefer picking stages on Home (Foundations → Build → Backend → Knowledge → Test → Ship). Electives (Backend from MERN, MCP, voice, deploy, TypeScript, inference) and the Models / Adaptation subjects are choosable anytime — not required on this 16-day path.
+          Optional sequence only. Prefer stages on Home. Electives and Models / Adaptation are choosable anytime — not required here.
         </p>
         <div className="lesson-stats">
           <span>{pathDone}/{pathLessons.length} path lessons</span>
@@ -28,7 +28,7 @@ export function PathPage({ go }: { go: (id: string) => void }) {
           {today && lessonsForDay(today)[0] && (
             <button className="btn btn-primary" onClick={() => go(lessonsForDay(today)[0].id)}>Today is day {today}</button>
           )}
-          <button className="btn" onClick={() => go("home")}>← Subjects</button>
+          <button className="btn" onClick={() => go("home")}>← Home</button>
         </div>
       </header>
 

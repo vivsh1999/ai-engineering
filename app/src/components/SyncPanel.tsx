@@ -31,14 +31,13 @@ export function SyncPanel() {
   };
 
   const title = !signedIn ? "Save progress online" : `${LABEL[s.state]}${s.pending > 0 ? ` · ${s.pending} pending` : ""}`;
+  const chip = !signedIn ? "Save" : s.state === "syncing" ? "Syncing" : s.state === "error" ? "Error" : s.state === "offline" ? "Offline" : "Synced";
   return (
     <div className="sync">
-      <button type="button" className="icon-btn sync-btn" title={title} aria-label={`Sync: ${title}`}
+      <button type="button" className="sync-chip" title={title} aria-label={`Sync: ${title}`}
         onClick={() => { setOpen((o) => !o); if (!name && !signedIn) setName(suggest()); }} aria-expanded={open}>
-        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-          <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z" /><path d="M17 21v-8H7v8M7 3v5h8" />
-        </svg>
-        <span className={`sync-dot sync-badge ${signedIn ? `sync-${s.state}` : "sync-local"}`} aria-hidden />
+        <span className={`sync-dot ${signedIn ? `sync-${s.state}` : "sync-local"}`} aria-hidden />
+        {chip}
       </button>
       {open && (
         <div className="sync-pop">

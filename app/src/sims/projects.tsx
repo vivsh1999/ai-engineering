@@ -2,7 +2,7 @@ import { END, START, msg, type CondEdge, type GraphSpec, type Msg, type State } 
 import type { SimDef } from "./types";
 import { Kv, Pill, Rows } from "../components/WorldBits";
 
-/* ═════════════ Invoice approval (your days 4–8 build) ═════════════ */
+/* ═════════════ Invoice approval  ═════════════ */
 
 const PO: Record<string, number> = { "PO-7": 120000, "PO-8": 18000 };
 
@@ -28,7 +28,7 @@ export const invoiceApproval: SimDef<InvoiceWorld> = {
     { label: "₹12,000 · PO-8", input: { text: invoiceText("Bolt Ltd", "B-77", "PO-8", 12000) }, note: "Clean → auto-post" },
     { label: "₹25,000 · PO-8", input: { text: invoiceText("Bolt Ltd", "B-78", "PO-8", 25000) }, note: "Above the PO" },
     { label: "Unknown PO", input: { text: invoiceText("Nova", "N-1", "PO-99", 4000) } },
-    { label: "INV-1 again", input: { text: invoiceText("Acme", "INV-1", "PO-7", 9000) }, note: "Day 4: duplicate check" },
+    { label: "INV-1 again", input: { text: invoiceText("Acme", "INV-1", "PO-7", 9000) }, note: "Duplicate check" },
   ],
   restart: true,
   resume: [
@@ -38,10 +38,10 @@ export const invoiceApproval: SimDef<InvoiceWorld> = {
   ],
   experiments: [
     { id: "postgres", label: "PostgresSaver (vs MemorySaver)", effect: "Restart process while paused: Postgres keeps the thread, memory loses it.", default: true },
-    { id: "dupCheck", label: "Day 4: duplicate-invoice check in validate", effect: "An invoice number already in the ledger is flagged as a problem." },
-    { id: "revalidate", label: "Day 6: corrected amounts go back to validate", effect: "If the reviewer edits the amount, the graph re-validates instead of posting blindly." },
-    { id: "flakyExtract", label: "Day 7: extract times out once", effect: "retryPolicy { maxAttempts: 3 } retries it. Look for the retry in the log." },
-    { id: "postCrash", label: "Day 7: post crashes after writing", effect: "The write lands, then the node throws, and the retry writes again." },
+    { id: "dupCheck", label: "Duplicate-invoice check in validate", effect: "An invoice number already in the ledger is flagged as a problem." },
+    { id: "revalidate", label: "Corrected amounts go back to validate", effect: "If the reviewer edits the amount, the graph re-validates instead of posting blindly." },
+    { id: "flakyExtract", label: "Extract times out once", effect: "retryPolicy { maxAttempts: 3 } retries it. Look for the retry in the log." },
+    { id: "postCrash", label: "Post crashes after writing", effect: "The write lands, then the node throws, and the retry writes again." },
     { id: "notIdempotent", label: "…and the write is not idempotent", effect: "Without the vendor:number key check, the retry pays twice." },
   ],
   world: () => ({ ledger: [], extractCalls: 0, postCalls: 0 }),

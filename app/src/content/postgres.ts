@@ -75,7 +75,7 @@ CREATE TABLE order_lines (
     practice: [
       "Take one Mongoose schema you know and list tables + FKs.",
       "Mark two fields that should stay JSONB meta.",
-      "Write the primary key you’d use for idempotent invoice inserts.",
+      "Suppliers sometimes send the same invoice twice. Write the primary or unique key that would stop a second row being inserted.",
     ],
     interview: [
       { q: "How do you move a nested Mongo order into Postgres?", a: "I split independent parts into tables with foreign keys, keep sparse metadata in JSONB, and put real constraints in the database so every client — API, agent, or BI — sees the same rules." },
@@ -221,7 +221,7 @@ Four things to check on every node:
 - **Estimated vs actual rows**: a 10× gap means stale or missing statistics, and bad plans follow
 - **Sort** nodes above a scan: an index in the right order can remove them
 
-The plans below are real output from your lab, captured on PostgreSQL 15.`,
+The plans below are real output from the lab database, captured on PostgreSQL 15.`,
     goals: ["Load the lab and explain all five queries", "Read a plan inside out and spot the expensive node", "Compare estimated and actual rows", "Use BUFFERS to see I/O"],
     pitfalls: ["EXPLAIN without ANALYZE: estimates only", "Timing a cold cache once and calling it a result", "Running EXPLAIN ANALYZE on a DELETE in production (it executes!)"],
     widget: "planlab",
@@ -377,7 +377,7 @@ PostgreSQL 19 (Nov 2026) adds \`REPACK (CONCURRENTLY)\` for bloat and \`pg_plan_
 
 **Filtered ANN** (e.g. \`WHERE tenant_id = $1\` then \`ORDER BY embedding <=> $2 LIMIT k\`) is where beginners get burned: a strict pre-filter or post-filter without **iterative index scans** under-returns — you ask for k and get far fewer (or zero) neighbors that survive the filter.
 
-Treat vector search like any other plan: measure recall@k on a gold set, watch QPS, and keep the relational filter + ANN story explicit. The gym below has no live DB — it trains the judgment you need before reading the case studies.`,
+Treat vector search like any other plan: measure recall@k on a gold set, watch QPS, and keep the relational filter + ANN story explicit. The gym below has no live DB — it trains the judgment you need before reading the case studies on the Postgres subject page.`,
     goals: [
       "Choose HNSW vs IVFFlat for a FAQ-style workload",
       "Explain why filtered ANN under-returns without iterative scans",
@@ -412,7 +412,7 @@ Treat vector search like any other plan: measure recall@k on a gold set, watch Q
     practice: [
       "Run plain vs filtered presets; enable “no iterative scans” and describe under-return.",
       "Force IVFFlat on the QPS preset and note the relative QPS story.",
-      "Write one sentence linking this lesson to the HNSW and filtered-ANN case studies below.",
+      "Write one sentence linking this lesson to the HNSW and filtered-ANN case studies on the Postgres subject page.",
     ],
     interview: [
       {

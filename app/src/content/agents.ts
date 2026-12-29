@@ -53,7 +53,7 @@ export const AGENT_LESSONS: Lesson[] = [
 
 Every turn is a list of **messages**: the user's \`HumanMessage\`, the model's \`AIMessage\` (which may carry \`tool_calls\`), and one \`ToolMessage\` per call, linked by \`tool_call_id\`. Learn to read that list and you can debug any agent.
 
-Use createAgent when the *model* should decide the order of steps. When *your code* must decide (approvals, compliance, fixed pipelines), build the graph yourself: that's days 6–10.`,
+Use createAgent when the *model* should decide the order of steps. When *your code* must decide (approvals, compliance, fixed pipelines), build the graph yourself: that's what the LangGraph lessons cover.`,
     goals: [
       "Explain the model → tools → model loop and when it stops",
       "Read a message list: AIMessage.tool_calls ↔ ToolMessage.tool_call_id",
@@ -74,12 +74,12 @@ Use createAgent when the *model* should decide the order of steps. When *your co
     quiz: [
       { q: "When does a createAgent loop stop?", options: ["After a fixed number of steps", "When the model replies with no tool calls (or a structured response)", "When every tool has been called once", "When the user sends a new message"], answer: 1, why: "The conditional edge after the model routes to tools while there are tool_calls; a plain answer (or the structured-output tool) ends the run." },
       { q: "What links a ToolMessage to the request that produced it?", options: ["Its position in the list", "The tool name", "tool_call_id matching the id in AIMessage.tool_calls", "A thread_id"], answer: 2, why: "Providers reject histories where a ToolMessage's tool_call_id doesn't match a pending call. Several calls can run in one turn, so position isn't enough." },
-      { q: "An invoice must be checked against a PO, approved over ₹50k, then posted once. Best fit?", options: ["createAgent with good prompts", "A hand-built LangGraph graph", "A single LLM call", "Either: they're the same"], answer: 1, why: "Your code, not the model, must control order and gates. That's the study plan's LangGraph rule of thumb." },
+      { q: "An invoice must be checked against a PO, approved over ₹50k, then posted once. Best fit?", options: ["createAgent with good prompts", "A hand-built LangGraph graph", "A single LLM call", "Either: they're the same"], answer: 1, why: "Your code, not the model, must control order and gates. Rule of thumb: use a graph when your code, not the model, decides the order." },
     ],
     practice: [
       "Add a lookup_subscription tool (plan, seats, renewal date) and make the model call it for “how many seats do I have?”",
       "In the simulator, run “Charged twice” with HITL off, then on. Write one sentence on what changed in the message list.",
-      "Run agents/triage.test.ts and read how fakeModel scripts each turn.",
+      "Run agents/triage.test.ts (the support-ticket agent’s test in the course repo) and read how fakeModel scripts each turn.",
     ],
     interview: [
       { q: "When would you use createAgent, and when a hand-built graph?", a: "createAgent when the model should choose which tools to call and in what order: open-ended support, research. A hand-built graph when the business process fixes the order or needs gates: approvals, payments, compliance. Both run on LangGraph, so you can start with createAgent and drop to a graph when you need control." },
@@ -138,7 +138,7 @@ Use createAgent when the *model* should decide the order of steps. When *your co
     scenario: "Harden the triage agent: redact emails, cap model calls, require approval for refunds, survive a provider outage.",
     intro: `**Middleware** wraps the agent loop with hooks that become real graph nodes: \`before_model\`, \`after_model\`, \`wrap_model_call\`, \`wrap_tool_call\` — like Express middleware, but around the model/tool loop instead of HTTP. The built-ins cover most production needs:
 
-- \`piiMiddleware\` rewrites messages before the model sees them (it replaces the message **by id**, the add_messages reducer from day 4)
+- \`piiMiddleware\` rewrites messages before the model sees them (it replaces the message **by id**, the add_messages reducer from the LangGraph reducers lesson)
 - \`modelCallLimitMiddleware\` stops runaway loops cleanly
 - \`humanInTheLoopMiddleware\` pauses before chosen tools; resume with \`Command({ resume: { decisions: [...] } })\`
 - \`modelFallbackMiddleware\` retries on another model when the primary fails
@@ -199,7 +199,7 @@ Start deterministic. This graph has no LLM at all, and that's the point: most of
       { q: "Where is the LLM in this stage's graph?", options: ["normalize_contact", "assign_territory", "Nowhere", "build_crm_draft"], answer: 2, why: "Deterministic steps don't need a model. Keeping them as code makes them cheap, testable and auditable." },
     ],
     practice: ["Add a score_lead node (zip in service area → hot, else cold) before build_crm_draft.", "Turn on the validate_zip experiment and run the bad-zip preset."],
-    stretch: "Read “Thinking in the Graph API” and redraw this pipeline as you would for a real CRM: which steps could fail, and where would you put retries?",
+    stretch: "Read “Thinking in the Graph API” (linked under Dive deeper) and redraw this pipeline as you would for a real CRM: which steps could fail, and where would you put retries?",
     interview: [
       { q: "What is a LangGraph StateGraph in one minute?", a: "Shared state channels plus nodes that return partial updates, connected by edges. You compile once, then invoke or stream. Most production graphs are mostly code nodes with a model in one or two places — start deterministic, add the LLM where judgment is required." },
     ],
@@ -252,8 +252,8 @@ Order matters inside the classifier: “gas smell + invoice” must go to dispat
       { q: "“Gas smell, also my invoice is wrong.” Where should it go?", options: ["billing", "dispatch", "faq", "both"], answer: 1, why: "Safety first: the emergency check runs before billing. The order of checks is a product decision." },
       { q: "Why give conditional edges an explicit path map or target list?", options: ["It's required for speed", "So the graph can be drawn and validated before it runs", "To enable streaming", "To allow parallelism"], answer: 1, why: "Without it, LangGraph can't know the possible targets until runtime." },
     ],
-    practice: ["Add a spam path (toggle shows the idea) in the Python and TS code.", "Port the triage router to TypeScript yourself without looking, then diff with stages/03."],
-    stretch: "Fan out with Send: FAQ reply and a CRM note in parallel, then join. Read Send & Command first.",
+    practice: ["Add a spam path (toggle shows the idea) in the Python and TS code.", "Port the triage router to TypeScript yourself without looking, then compare with agents/stages/03-ticket-triage.ts."],
+    stretch: "Fan out with Send: FAQ reply and a CRM note in parallel, then join. Read “Send & Command” (linked under Dive deeper) first.",
     interview: [
       { q: "How do you design a safe conditional router?", a: "Every label the route function can return must be in the path map, including END. Order checks by product priority — emergencies before billing. Missing labels fail at runtime; I’d rather catch that in a trajectory test than in production." },
     ],
@@ -267,7 +267,7 @@ Order matters inside the classifier: “gas smell + invoice” must go to dispat
     id: "lg-4", track: "langgraph", day: 7, minutes: 45,
     title: "Tools and the tool-calling loop",
     scenario: "After-hours receptionist for a plumbing company: look up the caller in the CRM, then offer open slots.",
-    intro: `This is createAgent from day 1, built by hand: an \`llm\` node with tools bound, a \`tools\` node that executes each call and returns \`ToolMessage\`s, a conditional edge “any tool_calls? → tools : END”, and an edge back from tools to the llm. Prebuilt \`ToolNode\` and \`tools_condition\` do the last two for you.
+    intro: `This is createAgent from the LangChain lessons, built by hand: an \`llm\` node with tools bound, a \`tools\` node that executes each call and returns \`ToolMessage\`s, a conditional edge “any tool_calls? → tools : END”, and an edge back from tools to the llm. Prebuilt \`ToolNode\` and \`tools_condition\` do the last two for you.
 
 Building it yourself shows where to add policy: ordering rules (“CRM before slots”), per-tool approval, round limits.`,
     goals: ["Wire llm ⇄ tools with a conditional edge and a loop back", "Use ToolNode / toolsCondition", "Assert the trajectory, not just the reply"],
@@ -276,7 +276,7 @@ Building it yourself shows where to add policy: ordering rules (“CRM before sl
     code: pair("04_reception_tools.py", py04, "stages/04-reception-tools.ts", ts04),
     quiz: [
       { q: "You forget the edge from tools back to llm. Symptom?", options: ["Infinite loop", "Tools run, but the customer never gets an answer", "The model is never called", "Compile error"], answer: 1, why: "After tools the run has nowhere to go but END. Toggle the bug to see it." },
-      { q: "How would you guarantee CRM lookup happens before list_open_slots?", options: ["Ask nicely in the prompt only", "Check the trajectory in a test, and enforce it in code if it matters", "Use a bigger model", "Call both tools in parallel"], answer: 1, why: "Prompts guide, code enforces. Stage 10 and the capstone turn this into an assertion." },
+      { q: "How would you guarantee CRM lookup happens before list_open_slots?", options: ["Ask nicely in the prompt only", "Check the trajectory in a test, and enforce it in code if it matters", "Use a bigger model", "Call both tools in parallel"], answer: 1, why: "Prompts guide, code enforces. The evaluation lesson and the reception-desk capstone turn this into a test." },
       { q: "What does tools_condition return when the last AIMessage has no tool calls?", options: ["\"tools\"", "END", "\"llm\"", "None"], answer: 1, why: "That's the loop's exit." },
     ],
     practice: ["Add book_slot(slot_id, customer_id) and require a CRM id before booking.", "Switch on “model skips CRM” and describe the eval that would catch it."],
@@ -303,10 +303,10 @@ Building it yourself shows where to add policy: ordering rules (“CRM before sl
     quiz: [
       { q: "What is saved in a checkpoint?", options: ["Only the messages", "The full channel values, which nodes run next, and metadata", "The Python stack", "The model's weights"], answer: 1, why: "That's what lets a new process continue: state + pending tasks." },
       { q: "Turn 2 on the same thread_id after a deploy, with MemorySaver. What happens?", options: ["It continues normally", "It starts from empty state", "It errors", "It reads from disk"], answer: 1, why: "RAM is gone after a restart. Use PostgresSaver for anything a human waits on." },
-      { q: "Notice the address captured in turn 1. What's wrong with it?", options: ["Nothing", "It's the whole message, “AC not cooling at 1200 Maple St”", "It's empty", "It's lowercased"], answer: 1, why: "The example's extraction is deliberately naive. A real system would use structured output from an LLM here." },
+      { q: "In the simulator, look at the address saved after turn 1. What's wrong with it?", options: ["Nothing", "It's the whole message, “AC not cooling at 1200 Maple St”", "It's empty", "It's lowercased"], answer: 1, why: "The example's extraction is deliberately naive. A real system would use structured output from an LLM here." },
     ],
-    practice: ["Kill the process while a thread waits, then resume it (Restart process + PostgresSaver).", "Compare this InMemorySaver with the Postgres saver in agents/invoice.test.ts."],
-    stretch: "Read the durability modes section (\"exit\", \"async\", \"sync\") and decide which you'd use for the invoice workflow.",
+    practice: ["Kill the process while a thread waits, then resume it (Restart process + PostgresSaver).", "Compare this InMemorySaver with the Postgres saver used in agents/invoice.test.ts, a test for the invoice approval example that ends this track."],
+    stretch: "Read the durability modes section (\"exit\", \"async\", \"sync\") and decide which you'd use for an invoice that may wait hours for a manager’s approval.",
     interview: [
       { q: "What is saved at a checkpoint, and what re-runs after an interrupt?", a: "A checkpoint stores the state channels, the next tasks to run, and metadata, per thread after every super-step. After an interrupt, the paused node runs again from its first line on resume; interrupt() then returns the resume value. Anything before interrupt() in that node runs twice, so side effects belong after it or in the next node." },
     ],
@@ -332,10 +332,10 @@ The rule that trips everyone up: **on resume the whole node runs again from the 
     quiz: [
       { q: "On resume, what runs?", options: ["Only the code after interrupt()", "The paused node from its first line", "The whole graph from START", "Only the next node"], answer: 1, why: "LangGraph replays the node; interrupt() returns the resume value instead of pausing." },
       { q: "Where does the ledger write belong?", options: ["Before interrupt() in manager_approve", "After the decision, ideally in the next node", "In draft_credit", "Anywhere; it's idempotent"], answer: 1, why: "After the decision, and idempotent anyway so retries are safe." },
-      { q: "What do you need to resume a paused run from another process?", options: ["The same Python object", "A durable checkpointer and the same thread_id", "The interrupt id only", "Nothing"], answer: 1, why: "The study plan's invoice test resumes from a separate process using Postgres." },
+      { q: "What do you need to resume a paused run from another process?", options: ["The same Python object", "A durable checkpointer and the same thread_id", "The interrupt id only", "Nothing"], answer: 1, why: "The checkpoint lives in the database, so any process that knows the thread_id can resume it." },
     ],
-    practice: ["Let the reviewer correct the amount, then validate again (invoice project, day 6 experiment).", "Try the interrupt_before step-through variant in the simulator."],
-    stretch: "Map the interrupt payload to an inbox-style UI (accept / edit / ignore). Read the Agent Inbox README.",
+    practice: ["In the refund example, let the reviewer change the amount, then check it again before writing to the ledger.", "Try the interrupt_before step-through variant in the simulator."],
+    stretch: "Map the interrupt payload to an inbox-style UI (accept / edit / ignore). Read the agent-inbox README (linked under Dive deeper).",
     interview: [
       { q: "Where do you put side effects relative to interrupt()?", a: "Never before interrupt(). On resume the whole node re-runs from the top, so a ledger write before the pause would fire twice. Put irreversible work after the decision — ideally in the next node — and keep a durable checkpointer plus the same thread_id to resume." },
     ],
@@ -366,7 +366,7 @@ Nested graphs only show up with \`subgraphs=True\`. Pass a list of modes to get 
       { q: "A chat UI should show tokens as they arrive. Mode?", options: ["updates", "messages", "values", "custom"], answer: 1, why: "messages streams LLM tokens with metadata about which node produced them." },
       { q: "Where do retries and errors show up?", options: ["values", "debug", "messages", "Nowhere"], answer: 1, why: "debug includes tasks, their results and errors." },
     ],
-    practice: ["Explain updates vs values in one sentence, then check it against the Stream tab.", "Stream the stage 4 reception agent with [\"updates\", \"messages\"] and sketch the SSE payload."],
+    practice: ["Explain updates vs values in one sentence, then check it against the Stream tab.", "Stream the reception agent from the Tools lesson with [\"updates\", \"messages\"] and sketch the SSE payload."],
     interview: [
       { q: "Which LangGraph stream_mode for a live ops board vs a chat UI?", a: "updates for a board — only what each node returned. messages for chat tokens as they generate. values when you want full state each step (heavier). Use subgraphs=True to see nested graph events, and you can pass a list of modes at once." },
     ],
@@ -383,7 +383,7 @@ Nested graphs only show up with \`subgraphs=True\`. Pass a list of modes to get 
 
 Layers, cheapest first:
 1. Deterministic unit tests on routers and nodes (no LLM, milliseconds)
-2. Trajectory tests with a fake model (day 3)
+2. Trajectory tests with a fake model (the middleware and testing lesson)
 3. LangSmith datasets + evaluators on real model runs: final response, single step, trajectory
 
 For debugging: \`interrupt_before\` to step through, \`stream_mode="debug"\`, and **time travel**: open the Checkpoints tab, pick an old step, edit state, and fork.
@@ -401,7 +401,7 @@ You haven't run evals in production yet, so treat this as new ground and be hone
       { q: "Why build a fresh graph per test?", options: ["Speed", "So checkpoints and world state from one test can't leak into another", "LangGraph requires it", "To clear the cache"], answer: 1, why: "Shared threads make tests order-dependent." },
       { q: "A trajectory evaluator checks…", options: ["The final message text", "The sequence of tool calls / nodes", "Token count", "The model name"], answer: 1, why: "E.g. CRM lookup before list_open_slots." },
     ],
-    practice: ["Break triage so emergencies hit FAQ and confirm the test fails, then fix it.", "Write the same routing tests in TypeScript for the invoice validate node.", "In Checkpoints, fork a run after classify with {\"queue\": \"billing\"}."],
+    practice: ["Break triage so emergencies hit FAQ and confirm the test fails, then fix it.", "Write tests in TypeScript for an invoice “validate” step: unknown purchase order → review, clean invoice → post.", "In Checkpoints, fork a run after classify with {\"queue\": \"billing\"}."],
     stretch: "Design three LangSmith dataset rows for the reception agent: final response, single tool choice, trajectory.",
     interview: [
       { q: "What do you assert on a LangGraph agent in CI?", a: "Path and tools first: which queue, which tool names and order — not whether the reply “sounds helpful.” Fresh graph per test so checkpoints don’t leak. Then LangSmith datasets for final/step/trajectory on real models; time travel when debugging a bad fork." },
@@ -457,7 +457,7 @@ Alternative: specialists as **tools** of one agent (the subagents pattern). Simp
     quiz: [
       { q: "What does Command(goto=\"billing\", update={...}) do?", options: ["Only updates state", "Updates state and routes to billing in one step", "Spawns a new thread", "Calls billing as a tool"], answer: 1, why: "Routing and update together; that's why the supervisor has no add_edge out." },
       { q: "Remove the stop guard. What happens?", options: ["It ends after one specialist", "It loops until GraphRecursionError", "It asks the user", "Nothing changes"], answer: 1, why: "Try the experiment: 25 steps then an error." },
-      { q: "In TS, what tells the graph a node may goto other nodes?", options: ["addConditionalEdges", "addNode(..., { ends: [...] })", "Nothing", "interruptAfter"], answer: 1, why: "See stages/09: { ends: [\"support\", \"billing\", \"account\", END] } lets it draw and validate the graph." },
+      { q: "In TS, what tells the graph a node may goto other nodes?", options: ["addConditionalEdges", "addNode(..., { ends: [...] })", "Nothing", "interruptAfter"], answer: 1, why: "See agents/stages/09-support-desk-supervisor.ts: { ends: [\"support\", \"billing\", \"account\", END] } lets it draw and validate the graph." },
     ],
     practice: ["Replace one stub specialist with a tool-calling agent (e.g. invoice fetch). Keep the stop guard.", "List two cases where tool-subagents beat handoffs for a support desk, and one where handoffs win."],
     interview: [
@@ -473,7 +473,7 @@ Alternative: specialists as **tools** of one agent (the subagents pattern). Simp
     id: "lg-11", track: "langgraph", day: 10, minutes: 60,
     title: "Capstone: home-services reception desk",
     scenario: "After-hours AI receptionist: triage → CRM + slots → approval before booking → streamed status → acceptance tests.",
-    intro: `Everything from stages 3–10 in one production-shaped graph. Five acceptance checks run in the Tests tab against fresh graphs:
+    intro: `Everything from the routing through evaluation lessons in one production-shaped graph. Five acceptance checks run in the Tests tab against fresh graphs:
 
 1. An emergency pages dispatch and never offers a routine slot
 2. CRM lookup happens before list_open_slots
@@ -486,14 +486,14 @@ Each “Bug” experiment breaks exactly one check. Break them one at a time and
     pitfalls: ["Booking before HITL", "Emergencies offered routine slots", "Unstable thread ids", "Evals that only check chat text"],
     sim: capstone,
     code: [
-      { label: "Blueprint", lang: "python", code: `# Suggested modules (Python or TS)\n# state.py            shared channels + add_messages\n# tools_crm.py        crm_lookup_customer / create_lead (stub adapters)\n# tools_schedule.py   list_open_slots / book_slot / cancel_slot\n# triage.py           stage 3 router: dispatch | billing | booking\n# reception_agent.py  stage 4 tool loop\n# hitl_booking.py     stage 6 interrupt before book_slot\n# app.py              PostgresSaver, stream API, thread_id = phone number\n# evals/              the five acceptance checks\n\n# Build order\n# 1 triage + stub replies   2 tool loop behind the booking queue\n# 3 checkpoints on the SMS thread   4 HITL on book_slot\n# 5 stream to the ops board   6 golden-path tests` },
+      { label: "Blueprint", lang: "python", code: `# Suggested modules (Python or TS)\n# state.py            shared channels + add_messages\n# tools_crm.py        crm_lookup_customer / create_lead (stub adapters)\n# tools_schedule.py   list_open_slots / book_slot / cancel_slot\n# triage.py           routing lesson: router: dispatch | billing | booking\n# reception_agent.py  stage 4 tool loop\n# hitl_booking.py     stage 6 interrupt before book_slot\n# app.py              PostgresSaver, stream API, thread_id = phone number\n# evals/              the five acceptance checks\n\n# Build order\n# 1 triage + stub replies   2 tool loop behind the booking queue\n# 3 checkpoints on the SMS thread   4 HITL on book_slot\n# 5 stream to the ops board   6 golden-path tests` },
     ],
     quiz: [
       { q: "Which piece guarantees check 3 (no booking before approval)?", options: ["The system prompt", "An interrupt in front of book_slot plus a checkpointer", "A round limit", "Streaming"], answer: 1, why: "Toggle “no interrupt before book_slot” and check 3 fails." },
       { q: "Good thread_id for an SMS receptionist?", options: ["A random uuid per message", "The customer's phone number (or conversation id)", "The date", "The model name"], answer: 1, why: "Stable per conversation, so turn 2 continues turn 1." },
       { q: "The model loops on list_open_slots. Best defence?", options: ["Raise the recursion limit", "Count tool rounds in state and route to END past a limit, plus an eval", "Retry the model", "Remove the tool"], answer: 1, why: "An explicit, tested limit beats hitting GraphRecursionError in production." },
     ],
-    practice: ["Break each check with its experiment and confirm exactly one test fails.", "Pick this or the blog pipeline (draft → quality check → revise ×2 → approval → publish) as your day 8 build."],
+    practice: ["Break each check with its experiment and confirm exactly one test fails.", "Optional second build: a blog pipeline (draft → quality check → revise up to twice → human approval → publish) using the same pieces."],
     interview: [
       { q: "How would you acceptance-test a reception agent?", a: "Five path asserts on fresh graphs: emergencies never get routine slots, CRM before slots, book_slot blocked until HITL resume, stable thread_id per phone, and a hard tool-round cap. I break one invariant at a time and confirm exactly one test fails — text-only rubrics are not enough." },
     ],
@@ -507,14 +507,14 @@ Each “Bug” experiment breaks exactly one check. Break them one at a time and
     id: "lg-invoice", track: "langgraph", day: 10, dayLabel: "Days 6–10 project", minutes: 120,
     title: "Project: invoice approval workflow",
     scenario: "Accounts payable: an LLM reads the invoice, code checks it against the PO, a person approves big or broken ones, and it posts exactly once.",
-    intro: `This is your interview build. Every design choice maps to a rule:
+    intro: `This project pulls the LangGraph lessons together on one realistic job, so you can explain it in an interview. You don’t need any earlier invoice code: the simulator below and the files in the Code section are the whole thing. Every design choice maps to a rule:
 
 - **The LLM only reads** (extract, with a retry policy). Plain code decides validity, so the decision is auditable.
 - **Review pauses** via interrupt() when validation finds a problem or the amount is above ₹50,000. Keep side effects out of review: it re-runs on resume.
 - **post is idempotent**: the vendor:number key means a retry can't pay twice. In production that's a unique constraint.
 - **PostgresSaver** lets approval come from a different process, hours later.
 
-Use the day experiments to do each day's practice in the simulator first, then in code.`,
+Try each practice task in the simulator first (each has a matching experiment switch), then in code.`,
     goals: ["Explain why each node is LLM or code", "Resume an approval from a new process", "Prove a retried post writes one ledger row"],
     pitfalls: ["Letting the LLM decide validity", "Side effects in review", "A ledger without a unique key"],
     sim: invoiceApproval,
@@ -526,17 +526,17 @@ Use the day experiments to do each day's practice in the simulator first, then i
     quiz: [
       { q: "Why isn't the LLM in validate?", options: ["It's too slow", "Validity is a business rule: code is deterministic, testable and auditable", "LLMs can't read numbers", "To save tokens only"], answer: 1, why: "Use the model where judgement over unstructured input is needed: reading the document." },
       { q: "post crashes after the INSERT and retries. With the key check, ledger rows?", options: ["0", "1", "2", "Depends on the model"], answer: 1, why: "Turn on “post crashes” with and without “not idempotent”." },
-      { q: "The process restarts while an invoice waits for approval. With PostgresSaver…", options: ["The invoice is lost", "Approval resumes the same thread from the saved checkpoint", "It restarts from extract", "It auto-approves"], answer: 1, why: "That's day 5's practice." },
+      { q: "The process restarts while an invoice waits for approval. With PostgresSaver…", options: ["The invoice is lost", "Approval resumes the same thread from the saved checkpoint", "It restarts from extract", "It auto-approves"], answer: 1, why: "The saved checkpoint is on disk, so a new process picks up where the old one paused." },
     ],
     practice: [
-      "Day 4: add a duplicate-invoice check in validate.",
-      "Day 5: kill the process while it waits, then resume it (agents/invoice.test.ts start / approve).",
-      "Day 6: let the reviewer correct the amount, then validate again.",
-      "Day 7: make post fail once; confirm one ledger row.",
+      "Add a check in validate that flags a duplicate invoice.",
+      "Kill the process while it waits for approval, then resume it (run agents/invoice.test.ts with “start”, then “approve”).",
+      "Let the reviewer correct the amount, then validate again.",
+      "Make the post step fail once; confirm the ledger still has one row.",
       "Push to GitHub with a README that explains the four design rules above.",
     ],
     interview: [
-      { q: "Walk me through your invoice workflow.", a: "Five nodes. extract uses the LLM with structured output and a retry policy, because reading documents is where a model helps. validate is plain code against the PO table. Anything with a problem or over ₹50k goes to review, which calls interrupt() and has no side effects because it re-runs on resume. post is idempotent on vendor + invoice number. The checkpointer is Postgres, so a reviewer can approve from another process hours later. I tested it with a fake model and a real Postgres." },
+      { q: "Walk me through the invoice approval workflow you built in this lesson.", a: "Five nodes. extract uses the LLM with structured output and a retry policy, because reading documents is where a model helps. validate is plain code against the PO table. Anything with a problem or over ₹50k goes to review, which calls interrupt() and has no side effects because it re-runs on resume. post is idempotent on vendor + invoice number. The checkpointer is Postgres, so a reviewer can approve from another process hours later. I tested it with a fake model and a real Postgres." },
     ],
     resources: [
       { label: "Interrupts", href: `${DOCS}/interrupts` },

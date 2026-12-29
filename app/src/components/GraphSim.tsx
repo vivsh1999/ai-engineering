@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { Inline } from "./Md";
 import { Runtime, type Checkpoint, type Msg, type State, type StreamEvent } from "../engine/runtime";
 import type { Opts, Preset, ResumeOption, SimDef } from "../sims/types";
 import { GraphCanvas } from "./GraphCanvas";
@@ -182,7 +183,7 @@ export function GraphSim({ sim, simKey }: { sim: SimDef; simKey: string }) {
 
   return (
     <div className="sim">
-      <div className="sim-try"><span className="sim-try-tag">Try</span>{sim.tryFirst}</div>
+      <div className="sim-try"><span className="sim-try-tag">Try</span><span><Inline text={sim.tryFirst} /></span></div>
 
       <div className="sim-toolbar">
         <div className="presets">
@@ -223,7 +224,7 @@ export function GraphSim({ sim, simKey }: { sim: SimDef; simKey: string }) {
               <input type="checkbox" checked={Boolean(opts[e.id])} onChange={(ev) => { setPlaying(false); setOpts({ ...opts, [e.id]: ev.target.checked }); }} />
               <span>
                 <b>{e.label}</b>
-                <small>{e.effect}</small>
+                <small><Inline text={e.effect} /></small>
               </span>
             </label>
           ))}

@@ -42,17 +42,17 @@ export function Resources({ go }: { go: (id: string) => void }) {
   return (
     <div className="resources">
       <header className="lesson-head" style={{ ["--track" as any]: "var(--c-ops)" }}>
-        <div className="crumbs"><span className="track-dot" /> Optional depth · researched Dec 2026</div>
-        <h1>{RESOURCE_COUNT} AI Engineering resources</h1>
+        <div className="crumbs"><span className="track-dot" /> Library · optional depth · researched Dec 2026</div>
+        <h1>Resource library</h1>
         <p className="scenario">
           <span>How</span>
-          This library is optional further reading. Learn in the subject guides, lessons, and gyms first — come here only when you want more depth or background. Shortlist and S-tier help you filter; nothing here is required to finish a subject.
+          {RESOURCE_COUNT} curated links (optional depth). Learn in guides, lessons, and gyms first; shortlist and S-tier help you filter here.
         </p>
         <div className="lesson-stats">
           <span>{MUST_CHECK.length} must-check</span>
           <span>{BLOGS.length} blogs</span>
           <span>{filtered.length} showing</span>
-          <button className="btn" onClick={() => go("home")}>← Hub home</button>
+          <button className="btn" onClick={() => go("home")}>← Home</button>
         </div>
       </header>
 
@@ -71,9 +71,9 @@ export function Resources({ go }: { go: (id: string) => void }) {
           </select>
           <select value={tier} onChange={(e) => setTier(e.target.value as typeof tier)} aria-label="Tier">
             <option value="all">All tiers</option>
-            <option value="S">S — must-master</option>
-            <option value="A">A — excellent</option>
-            <option value="B">B — useful</option>
+            <option value="S">S: must-master</option>
+            <option value="A">A: excellent</option>
+            <option value="B">B: useful</option>
           </select>
           <label className="res-must">
             <input type="checkbox" checked={mustOnly} onChange={(e) => setMustOnly(e.target.checked)} />

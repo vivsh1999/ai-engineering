@@ -53,7 +53,7 @@ export function SubjectPage({ trackId, go }: { trackId: string; go: (id: string)
       <header className="lesson-head" style={{ ["--track" as any]: subject.color }}>
         <div className="crumbs">
           <span className="track-dot" /> {catalogLabelFor(subject.id as Track)}
-          {subject.elective && <span className="pill pill-info" style={{ marginLeft: 8 }}>elective</span>}
+          {subject.elective && <span className="bay-stamp bay-stamp-open" style={{ marginLeft: 8 }}>Optional</span>}
           {subject.pathHint && <span className="muted small" style={{ marginLeft: 8 }}>{subject.pathHint}</span>}
         </div>
         <h1>{subject.label}</h1>
@@ -63,7 +63,7 @@ export function SubjectPage({ trackId, go }: { trackId: string; go: (id: string)
           {quizProg.total > 0 && <span>quiz {quizProg.done}/{quizProg.total}</span>}
           <span>~{minutes} min</span>
           {next && <button className="btn btn-primary" onClick={() => go(next.id)}>{done ? "Continue" : "Start"}: {next.title} →</button>}
-          <button className="btn" onClick={() => go("home")}>All subjects</button>
+          <button className="btn" onClick={() => go("home")}>← Home</button>
         </div>
         <div className="meter meter-lg" style={{ marginTop: 12, maxWidth: 420 }}>
           <i style={{ width: `${lessonProg.pct}%`, background: subject.color }} />

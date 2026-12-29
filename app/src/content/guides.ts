@@ -249,12 +249,17 @@ You can draw state, nodes, and edges; pause for a human; resume a thread; stream
   rag: `## Lesson map
 
 1. \`rag-1\` — Retrieve, generate, cite
-2. \`rag-2\` — Hybrid retrieval and failure diagnosis
-3. \`rag-3\` — Agentic RAG with caps
+2. \`rag-li\` — LlamaIndex map: Document → QueryEngine (after fundamentals; not on the 16-day path)
+3. \`rag-2\` — Hybrid retrieval and failure diagnosis
+4. \`rag-3\` — Agentic RAG with caps
 
 ## Grounded answers you can diagnose
 
 Retrieval-augmented generation is a pipeline you own end to end: **chunk → index → retrieve → (optional rerank) → generate with citations → evaluate.** Fluent wrong answers are usually a layer failure, not “the model is dumb.”
+
+### LlamaIndex (RAG-index toolkit)
+
+Same pipeline, different names: **Document → Node → Index → Retriever → QueryEngine**. Use **LlamaParse** when PDFs/tables/scans break naive loaders. LlamaIndex **Workflows** can drive agentic retrieval steps; prefer **LangGraph** when you need durable checkpoints and HITL (Build track). Take \`rag-li\` after \`rag-1\` so the vocabulary sticks to retrieve → generate → cite.
 
 ### Failure map
 

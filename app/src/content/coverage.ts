@@ -57,8 +57,8 @@ export const COVERAGE_MAP: CoverageRow[] = [
     subject: "rag",
     group: "Knowledge & memory",
     beginner: "Retrieve → generate → cite",
-    intermediate: "Hybrid search, diagnosis loop, expected chunk ids",
-    advanced: "RRF+rerank, abstention, claim-level citation evals, filtered ANN",
+    intermediate: "LlamaIndex Document/Node/QueryEngine map; hybrid search; diagnosis loop; expected chunk ids",
+    advanced: "RRF+rerank, abstention, claim-level citation evals, filtered ANN; LlamaParse; Workflows vs LangGraph pick",
     status: "strong",
   },
   {

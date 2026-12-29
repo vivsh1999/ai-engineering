@@ -3,57 +3,74 @@ import { useProgress } from "../store";
 import { computeProgressStats } from "../progressStats";
 import type { Track } from "../content/types";
 
+function lessonCountLabel(n: number) {
+  return n === 1 ? "1 lesson" : `${n || "—"} lessons`;
+}
+
+function bayStatus(done: number, total: number, isNextSubject: boolean): { label: string; className: string } {
+  if (total > 0 && done >= total) return { label: "Done", className: "bay-stamp bay-stamp-done" };
+  if (done > 0 && done < total) return { label: "Left off", className: "bay-stamp bay-stamp-left" };
+  if (isNextSubject) return { label: "Next", className: "bay-stamp bay-stamp-next" };
+  return { label: "Open", className: "bay-stamp bay-stamp-open" };
+}
+
 function SubjectCard({
   trackId,
   stats,
   go,
+  nextTrackId,
 }: {
   trackId: Track;
   stats: ReturnType<typeof computeProgressStats>;
   go: (id: string) => void;
+  nextTrackId?: string;
 }) {
   const t = TRACKS.find((x) => x.id === trackId);
   if (!t) return null;
   const lessons = stats.bySubject[t.id]?.lessons ?? { done: 0, total: 0, pct: 0 };
-  const quiz = stats.bySubject[t.id]?.quiz ?? { done: 0, total: 0, pct: 0 };
+  const stamp = bayStatus(lessons.done, lessons.total, nextTrackId === t.id);
   return (
     <button
       key={t.id}
-      className="track-card"
+      className={`track-card${t.elective ? " track-card-elective" : ""}`}
       style={{ ["--track" as any]: t.color }}
       onClick={() => go(`subject/${t.id}`)}
     >
-      <div className="track-days">{t.elective ? "elective" : `${lessons.total || "—"} lessons`}</div>
+      <div className="track-card-head">
+        <div className="track-days">{t.elective ? "optional" : lessonCountLabel(lessons.total)}</div>
+        <span className={stamp.className}>{stamp.label}</span>
+      </div>
       <h3>{t.label}</h3>
       <p>{t.blurb}</p>
       <div className="meter meter-card"><i style={{ width: `${lessons.pct}%` }} /></div>
       <div className="small muted track-card-meta">
-        <span>{lessons.done}/{lessons.total} lessons</span>
-        {quiz.total > 0 && quiz.done > 0 && (
-          <span> · quiz {quiz.done}/{quiz.total}</span>
-        )}
-        {t.pathHint ? ` · ${t.pathHint}` : ""}
-        {t.elective ? " · opt-in" : ""}
+        <span>{lessons.done}/{lessons.total} complete</span>
       </div>
     </button>
   );
 }
 
+const ELECTIVE_GROUP_IDS = new Set(["backend", "ship", "interfaces"]);
+
 export function Home({ go }: { go: (id: string) => void }) {
   const { progress } = useProgress();
   const stats = computeProgressStats(progress);
   const nextLesson = stats.nextLesson;
-  const subjectCount = TRACKS.filter((t) => t.id !== "review").length;
+  const nextTrackId = nextLesson?.track;
+  const coreGroups = CATALOG_GROUPS.filter((g) => !ELECTIVE_GROUP_IDS.has(g.id));
+  const electiveGroups = CATALOG_GROUPS.filter((g) => ELECTIVE_GROUP_IDS.has(g.id));
+
+  const jumpTo = (id: string) => {
+    document.getElementById(`stage-${id}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
 
   return (
     <div className="home">
       <section className="hero">
         <div>
-          <div className="eyebrow">AI Engineering</div>
-          <h1>Choose what to learn</h1>
+          <h1>Home</h1>
           <p>
-            Subjects follow the agent lifecycle — Foundations through Ship, then Interfaces.
-            Guides, lessons, and gyms live in-app; outside links stay optional.
+            Guides, lessons, and no-key gyms live in-app. Pick a subject bay — or continue where you left off.
           </p>
           <div className="hero-actions">
             {nextLesson && (
@@ -65,44 +82,45 @@ export function Home({ go }: { go: (id: string) => void }) {
           </div>
           <div className="hero-progress">
             <div className="hero-progress-row">
-              <span>Overall</span>
+              <span>Lessons</span>
               <span className="mono">{stats.lessons.done}/{stats.lessons.total}</span>
             </div>
             <div className="meter meter-lg"><i style={{ width: `${stats.lessons.pct}%` }} /></div>
           </div>
-          <div className="hero-meta">
-            <span><b>{stats.lessons.done}</b>/{stats.lessons.total} lessons</span>
-            <span><b>{stats.quiz.done}</b>/{stats.quiz.total} quiz</span>
-            <span><b>{stats.drill.done}</b>/{stats.drill.total} drill</span>
-            <span><b>{subjectCount}</b> subjects · {CATALOG_GROUPS.length} stages</span>
-          </div>
+          <p className="hero-tip muted small">
+            Tip: break one gym toggle at a time — no API key. Press <kbd>?</kbd> for shortcuts.
+          </p>
         </div>
       </section>
 
-      <section className="card how">
-        <h2>How to learn here</h2>
-        <div className="how-grid">
-          <div><b>1. Pick a stage</b><span>Catalog mirrors Build → Test → Deploy — start at Foundations or jump in.</span></div>
-          <div><b>2. Break the gym</b><span>One deliberate bug at a time — no API key.</span></div>
-          <div><b>3. Run the code</b><span>Python and TypeScript that live in this repo.</span></div>
-          <div><b>4. Dive deeper only if you want</b><span>Resource library is optional; guided path is optional too.</span></div>
-        </div>
-      </section>
+      <nav className="stage-jump" aria-label="Jump to stage">
+        {coreGroups.map((g) => (
+          <button key={g.id} type="button" className="chip" style={{ ["--track" as any]: g.color }} onClick={() => jumpTo(g.id)}>
+            {g.label}
+          </button>
+        ))}
+        <button type="button" className="chip chip-ghost" onClick={() => jumpTo("electives")}>Electives</button>
+      </nav>
 
-      {CATALOG_GROUPS.map((g) => {
+      <p className="bay-legend muted small" aria-label="Bay status key">
+        <span className="bay-stamp bay-stamp-open">Open</span>
+        <span className="bay-stamp bay-stamp-next">Next</span>
+        <span className="bay-stamp bay-stamp-left">Left off</span>
+        <span className="bay-stamp bay-stamp-done">Done</span>
+        <span>Bay inventory stamps</span>
+      </p>
+
+      {coreGroups.map((g) => {
         const group = stats.byGroup.find((x) => x.id === g.id);
         const gf = group?.lessons ?? { done: 0, total: 0, pct: 0 };
         return (
-          <section key={g.id} className="catalog-group" style={{ ["--track" as any]: g.color }}>
+          <section key={g.id} id={`stage-${g.id}`} className="catalog-group" style={{ ["--track" as any]: g.color }}>
             <h2 className="home-section-title">
               {g.label}
               {gf.total > 0 ? (
                 <span className="stage-progress mono muted small">{gf.done}/{gf.total}</span>
               ) : g.id === "assessment" ? (
-                <span className="stage-progress mono muted small">{stats.drill.done}/{stats.drill.total}</span>
-              ) : null}
-              {g.id === "interfaces" || g.id === "ship" ? (
-                <span className="muted small"> · includes opt-in electives</span>
+                <span className="stage-progress mono muted small">{stats.drill.done}/{stats.drill.total} nailed</span>
               ) : null}
             </h2>
             {gf.total > 0 && (
@@ -115,14 +133,19 @@ export function Home({ go }: { go: (id: string) => void }) {
               {g.subjectIds.map((id) =>
                 id === "review" ? (
                   <button key={id} className="track-card" style={{ ["--track" as any]: "var(--c-rv)" }} onClick={() => go("review")}>
-                    <div className="track-days">drill</div>
+                    <div className="track-card-head">
+                      <div className="track-days">interview</div>
+                      <span className={stats.drill.pct >= 100 ? "bay-stamp bay-stamp-done" : stats.drill.done > 0 ? "bay-stamp bay-stamp-left" : "bay-stamp bay-stamp-open"}>
+                        {stats.drill.pct >= 100 ? "Done" : stats.drill.done > 0 ? "Left off" : "Open"}
+                      </span>
+                    </div>
                     <h3>Interview drill</h3>
                     <p>Answer aloud in under two minutes</p>
                     <div className="meter meter-card"><i style={{ width: `${stats.drill.pct}%` }} /></div>
                     <div className="small muted">{stats.drill.done}/{stats.drill.total} nailed</div>
                   </button>
                 ) : (
-                  <SubjectCard key={id} trackId={id} stats={stats} go={go} />
+                  <SubjectCard key={id} trackId={id} stats={stats} go={go} nextTrackId={nextTrackId} />
                 ),
               )}
             </div>
@@ -130,11 +153,37 @@ export function Home({ go }: { go: (id: string) => void }) {
         );
       })}
 
-      <section className="card" style={{ marginTop: 28 }}>
-        <h2>Want a sequence?</h2>
-        <p className="muted">The guided path is optional — Foundations through interview drill in 16 days. Electives (Backend from MERN, MCP, voice, deploy, TypeScript) stay out of it.</p>
-        <button className="btn btn-primary" onClick={() => go("path")}>Open guided path →</button>
-      </section>
+      <details className="elective-drawer" id="stage-electives">
+        <summary>
+          <span className="home-section-title" style={{ border: 0, margin: 0, padding: 0 }}>Optional electives</span>
+          <span className="muted small">Backend, ship, and interface bays — opt-in</span>
+        </summary>
+        {electiveGroups.map((g) => {
+          const group = stats.byGroup.find((x) => x.id === g.id);
+          const gf = group?.lessons ?? { done: 0, total: 0, pct: 0 };
+          return (
+            <section key={g.id} id={`stage-${g.id}`} className="catalog-group catalog-group-elective" style={{ ["--track" as any]: g.color }}>
+              <h2 className="home-section-title">
+                {g.label}
+                {gf.total > 0 ? (
+                  <span className="stage-progress mono muted small">{gf.done}/{gf.total}</span>
+                ) : null}
+              </h2>
+              {gf.total > 0 && (
+                <div className="meter meter-stage" style={{ margin: "0 0 10px", maxWidth: 280 }}>
+                  <i style={{ width: `${gf.pct}%`, background: "var(--track)" }} />
+                </div>
+              )}
+              <p className="catalog-group-blurb muted small">{g.blurb}</p>
+              <div className="tracks">
+                {g.subjectIds.map((id) => (
+                  <SubjectCard key={id} trackId={id} stats={stats} go={go} nextTrackId={nextTrackId} />
+                ))}
+              </div>
+            </section>
+          );
+        })}
+      </details>
     </div>
   );
 }

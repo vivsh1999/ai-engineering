@@ -1,29 +1,33 @@
 import { Fragment, type ReactNode } from "react";
+import { withTerms } from "./Term";
 
 /** Tiny markdown: headings, paragraphs, lists, tables, fenced code, `code`, **bold**, [links](url). */
-function inline(text: string): ReactNode[] {
+function inline(text: string, terms = true): ReactNode[] {
   const out: ReactNode[] = [];
+  const seen = new Set<string>();
+  const plain = (s: string) => out.push(...(terms ? withTerms(s, seen, out.length) : [s]));
   const re = /(`[^`]+`|\*\*[^*]+\*\*|\[[^\]]+\]\([^)]+\))/g;
   let last = 0;
   let m: RegExpExecArray | null;
   let k = 0;
   while ((m = re.exec(text))) {
-    if (m.index > last) out.push(text.slice(last, m.index));
+    if (m.index > last) plain(text.slice(last, m.index));
     const t = m[0];
     if (t.startsWith("`")) out.push(<code key={k++}>{t.slice(1, -1)}</code>);
-    else if (t.startsWith("**")) out.push(<strong key={k++}>{t.slice(2, -2)}</strong>);
+    else if (t.startsWith("**")) out.push(<strong key={k++}>{withTerms(t.slice(2, -2), seen, k)}</strong>);
     else {
       const [, label, href] = t.match(/\[([^\]]+)\]\(([^)]+)\)/)!;
       out.push(<a key={k++} href={href} target="_blank" rel="noreferrer">{label}</a>);
     }
     last = m.index + t.length;
   }
-  if (last < text.length) out.push(text.slice(last));
+  if (last < text.length) plain(text.slice(last));
   return out;
 }
 
-export function Inline({ text }: { text: string }) {
-  return <>{inline(text)}</>;
+/** Pass terms={false} inside buttons: a tooltip there would swallow the click. */
+export function Inline({ text, terms = true }: { text: string; terms?: boolean }) {
+  return <>{inline(text, terms)}</>;
 }
 
 function isTableRow(line: string): boolean {

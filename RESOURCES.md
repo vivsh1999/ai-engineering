@@ -32,6 +32,7 @@ Filter **Blogs only** in the hub library. Tagged to subjects:
 - **[Berkeley LLM Agents (F24)](https://rdi.berkeley.edu/llm-agents/f24)** (S) — Planning, tools, RAG, safety, multi-agent
 - **[LangGraph overview](https://docs.langchain.com/oss/python/langgraph/overview)** (S) — Stateful durable agent runtime ✓ verified
 - **[LlamaIndex docs](https://developers.llamaindex.ai/home/)** (S) — RAG + agents + LlamaParse
+- **[LlamaParse docs](https://developers.llamaindex.ai/llamaparse/)** (S) — Layout-aware PDF/table/scan parsing for RAG ingestion
 - **[OpenAI Agents SDK](https://developers.openai.com/api/docs/guides/agents/sdk)** (S) — Official tools/handoffs/guardrails SDK
 - **[Claude Agent SDK](https://code.claude.com/docs/en/agent-sdk/overview)** (S) — Coding-agent harness as library
 - **[Vercel AI SDK](https://ai-sdk.dev/docs/introduction)** (S) — Default TS streaming + agents surface
@@ -99,6 +100,7 @@ Filter **Blogs only** in the hub library. Tagged to subjects:
 - [LangChain overview](https://docs.langchain.com/oss/python/langchain/overview) — create_agent harness + integrations · **S** · Free
 - [LangGraph workflows vs agents](https://docs.langchain.com/oss/python/langgraph/workflows-agents) — When to use which shape · **A** · Free
 - [LlamaIndex docs](https://developers.llamaindex.ai/home/) — RAG + agents + LlamaParse · **S** · Free _must_
+- [LlamaParse docs](https://developers.llamaindex.ai/llamaparse/) — Layout-aware PDF/table/scan parsing for RAG ingestion · **S** · Free
 - [Haystack docs](https://docs.haystack.deepset.ai/docs/intro) — Enterprise pipelines + agents · **A** · Free
 - [Semantic Kernel](https://learn.microsoft.com/en-us/semantic-kernel/) — Microsoft enterprise agent SDK · **A** · Free
 - [Microsoft Agent Framework](https://learn.microsoft.com/en-us/agent-framework/) — AutoGen successor · **A** · Free
